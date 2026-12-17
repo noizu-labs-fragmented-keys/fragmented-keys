@@ -53,7 +53,7 @@ Cases assert errors with `expect_error` (section 6).
 
 | Op | Params | Result |
 |---|---|---|
-| `store.use` | `kind`: `"memory"` or `"redis"`, `name?`: handler name (default `"default"`), for redis `addr`, `db` | `null`. Defines (replaces) a handler. A memory handler honours TTLs against the shim clock; a redis handler uses the server's clock and FLUSHES the given `db` when defined (use a dedicated index). `name` is also the handler's group name. |
+| `store.use` | `kind`: `"memory"` or `"redis"`, `name?`: handler name (default `"default"`), for redis `addr`, `db`, `flush?`: boolean (default `true`) | `null`. Defines (replaces) a handler. A memory handler honours TTLs against the shim clock; a redis handler uses the server's clock and FLUSHES the given `db` when defined unless `flush` is `false` (use a dedicated index). `flush: false` joins the db without clearing it; it exists so two shims can share one db (section 9). `flush` MUST be a boolean (`bad_request` otherwise); it is ignored for memory handlers. `name` is also the handler's group name. |
 | `store.set` | `key`, `value`, `ttl_s?`, `handler?` | `null` (handler `set`) |
 | `store.get` | `key`, `handler?` | string or `null` |
 | `store.get_multi` | `keys`: [str], `handler?` | object of found keys only |
@@ -163,3 +163,42 @@ but not testable via this protocol:
 
 The protocol id is `fk-tck/1`. Additive ops and fields do not change it; a
 changed meaning does. A shim reports the protocol it implements in `hello`.
+
+## 9. Interop cases (cross-implementation)
+
+Interop cases check that two implementations sharing one Redis db agree: same
+keys and digests, same version keys, same sidecars. They run with
+`fk-tck interop`, not `fk-tck run` (`run` ignores `cases/interop/`).
+
+```
+fk-tck interop --shim-a "<cmd>" --shim-b "<cmd>" --redis <addr> [--redis-db n] [--cases dir] [--both-directions] [-v]
+```
+
+`--cases` is the cases root; interop reads `<dir>/interop/*.json`. The case file
+format is section 4 (same `name`, `level`, `profile`, `description`; `requires`
+should list `redis`), except that **every step carries `"shim": "a" | "b" | "both"`**.
+`both` sends the step to shim a then shim b (for example `clock.set`); `expect`
+is then checked against each reply. The `shim` key is never sent.
+
+Execution of one case:
+
+1. **The runner flushes the Redis db itself, once**, with a raw RESP `SELECT` + `FLUSHDB` (a small stdlib client in the runner). Shims never coordinate the flush.
+2. To each shim, in order a then b: `reset`, `profile.set`, then `store.use {"kind":"redis","addr":ADDR,"db":N,"flush":false}`. This is the whole setup; everything else is explicit steps.
+3. Each step is routed to its shim and checked as in section 6. Stop at the first failure.
+
+**Clocks are per shim.** `clock.set` affects only the shim that receives it, so
+a case can give A and B different times (seed adoption, `stored_at` provenance).
+Use `shim: "both"` to set the same time on both. Redis TTLs follow the server clock
+(use `$range`).
+
+**Refs are per shim.** A ref defined on A does not exist on B; each shim builds its
+own tags, keys and rings, and the case compares what they derive and store. The
+runner has no variables, so cross-shim values (digests, versions) are literals in
+`expect`.
+
+**Directions.** `--both-directions` runs each case twice, the second time with
+`a` and `b` exchanged (a step marked `a` goes to shim b, and the reverse); `both` is
+unchanged. Cases must therefore be symmetric in what they require of each side.
+Output is `PASS|FAIL <file>#<case> [a->b|b->a]`. A case is skipped unless both
+shims declare its `profile`/`level` in `hello` and the `redis` store. Exit status
+is 1 if any run fails, 3 on usage errors.

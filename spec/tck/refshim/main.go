@@ -90,6 +90,18 @@ func bad(f string, a ...any) { panic(ferr("bad_request", f, a...)) }
 
 func (p params) has(k string) bool { _, ok := p[k]; return ok && p[k] != nil }
 
+// flushParam reads store.use's optional boolean "flush" (default true).
+func flushParam(p params) bool {
+	if !p.has("flush") {
+		return true
+	}
+	f, ok := p["flush"].(bool)
+	if !ok {
+		bad("flush must be a boolean")
+	}
+	return f
+}
+
 func (p params) str(k string) string {
 	v, ok := p[k]
 	if !ok {
@@ -449,7 +461,7 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		case "memory":
 			s.stores[n] = newHandler(n, newMem(s.now))
 		case "redis":
-			rb, e := dialRedis(p.str("addr"), p.integer("db"))
+			rb, e := dialRedis(p.str("addr"), p.integer("db"), flushParam(p))
 			if e != nil {
 				return nil, e
 			}

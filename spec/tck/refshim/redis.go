@@ -23,7 +23,7 @@ type redisBackend struct {
 	rd   *bufio.Reader
 }
 
-func dialRedis(addr string, db int64) (*redisBackend, error) {
+func dialRedis(addr string, db int64, flush bool) (*redisBackend, error) {
 	c, err := net.DialTimeout("tcp", addr, 3*time.Second)
 	if err != nil {
 		return nil, &fkErr{"backend_unavailable", err.Error()}
@@ -32,8 +32,10 @@ func dialRedis(addr string, db int64) (*redisBackend, error) {
 	if _, err := r.do("SELECT", strconv.FormatInt(db, 10)); err != nil {
 		return nil, err
 	}
-	if _, err := r.do("FLUSHDB"); err != nil {
-		return nil, err
+	if flush {
+		if _, err := r.do("FLUSHDB"); err != nil {
+			return nil, err
+		}
 	}
 	return r, nil
 }

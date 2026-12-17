@@ -76,7 +76,7 @@ func (d *shim) call(op string, params map[string]any) (*response, error) {
 	d.nextID++
 	req := map[string]any{"id": d.nextID, "op": op}
 	for k, v := range params {
-		if k == "op" || k == "id" || k == "expect" || k == "expect_error" || k == "comment" {
+		if k == "op" || k == "id" || k == "expect" || k == "expect_error" || k == "comment" || k == "shim" {
 			continue
 		}
 		req[k] = v
@@ -127,11 +127,14 @@ func (d *shim) close() {
 	}
 }
 
-func loadCases(dir string) ([]testCase, error) {
+func loadCases(dir string, skipInterop bool) ([]testCase, error) {
 	var files []string
 	err := filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
+		}
+		if info.IsDir() && skipInterop && info.Name() == "interop" {
+			return filepath.SkipDir
 		}
 		if !info.IsDir() && strings.HasSuffix(p, ".json") {
 			files = append(files, p)
@@ -200,29 +203,8 @@ func runCase(d *shim, c testCase, redis string, redisDB int) string {
 		}
 	}
 	for i, step := range c.Steps {
-		op, _ := step["op"].(string)
-		resp, err := d.call(op, step)
-		label := fmt.Sprintf("step %d (%s)", i+1, op)
-		if err != nil {
-			return fmt.Sprintf("%s: %v", label, err)
-		}
-		if want, ok := step["expect_error"]; ok {
-			if resp.OK {
-				return fmt.Sprintf("%s: expected error %v, got success result %s\n      step: %s", label, want, compact(resp.Result), compact(step))
-			}
-			if resp.Error == nil || resp.Error.Code != want {
-				return fmt.Sprintf("%s: expected error %v, got %s\n      step: %s", label, want, compact(resp.Error), compact(step))
-			}
-			continue
-		}
-		if !resp.OK {
-			return fmt.Sprintf("%s: unexpected error %s\n      step: %s", label, compact(resp.Error), compact(step))
-		}
-		if want, ok := step["expect"]; ok {
-			if why := match(want, resp.Result, "$"); why != "" {
-				return fmt.Sprintf("%s: %s\n      expected: %s\n      actual:   %s\n      step: %s",
-					label, why, compact(want), compact(resp.Result), compact(step))
-			}
+		if why := execStep(d, i, step, ""); why != "" {
+			return why
 		}
 	}
 	return ""
@@ -237,8 +219,11 @@ func main() {
 	redis := run.String("redis", "", "host:port of a Redis to run store cases against")
 	redisDB := run.Int("redis-db", 15, "dedicated Redis db index (flushed by the shim)")
 	verbose := run.Bool("v", false, "print the description of failing cases")
+	if len(os.Args) >= 2 && os.Args[1] == "interop" {
+		os.Exit(runInteropCommand(os.Args[2:]))
+	}
 	if len(os.Args) < 2 || os.Args[1] != "run" {
-		fmt.Fprintln(os.Stderr, "usage: fk-tck run --shim \"<command>\" [--level core|storage|metadata] [--profile fk1|fk2|all] [--cases dir] [--redis addr]")
+		fmt.Fprintln(os.Stderr, "usage: fk-tck interop --shim-a ... --shim-b ... --redis addr [--both-directions]\n       fk-tck run --shim \"<command>\" [--level core|storage|metadata] [--profile fk1|fk2|all] [--cases dir] [--redis addr]")
 		os.Exit(3)
 	}
 	run.Parse(os.Args[2:])
@@ -246,7 +231,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "fk-tck: need --shim, a valid --level and --profile")
 		os.Exit(3)
 	}
-	cases, err := loadCases(*casesDir)
+	cases, err := loadCases(*casesDir, true)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fk-tck:", err)
 		os.Exit(3)
@@ -358,3 +343,35 @@ func defaultCases() string {
 	}
 	return "cases"
 }
+
+// execStep sends one step to a shim and checks expect/expect_error. It
+// returns "" on success else a failure text; tag prefixes the step label.
+func execStep(d *shim, i int, step map[string]any, tag string) string {
+	op, _ := step["op"].(string)
+	resp, err := d.call(op, step)
+	label := fmt.Sprintf("step %d %s(%s)", i+1, tag, op)
+	if err != nil {
+		return fmt.Sprintf("%s: %v", label, err)
+	}
+	if want, ok := step["expect_error"]; ok {
+		if resp.OK {
+			return fmt.Sprintf("%s: expected error %v, got success result %s\n      step: %s", label, want, compact(resp.Result), compact(step))
+		}
+		if resp.Error == nil || resp.Error.Code != want {
+			return fmt.Sprintf("%s: expected error %v, got %s\n      step: %s", label, want, compact(resp.Error), compact(step))
+		}
+		return ""
+	}
+	if !resp.OK {
+		return fmt.Sprintf("%s: unexpected error %s\n      step: %s", label, compact(resp.Error), compact(step))
+	}
+	if want, ok := step["expect"]; ok {
+		if why := match(want, resp.Result, "$"); why != "" {
+			return fmt.Sprintf("%s: %s\n      expected: %s\n      actual:   %s\n      step: %s",
+				label, why, compact(want), compact(resp.Result), compact(step))
+		}
+	}
+	return ""
+}
+
+func newFlagSet(name string) *flag.FlagSet { return flag.NewFlagSet(name, flag.ExitOnError) }
