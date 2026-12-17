@@ -1,5 +1,12 @@
 # Fragmented Keys — Conformance
 
+> **Status note (2026-12-18).** The "not yet pinned" points below are pinned in
+> [`fk-spec-2.md`](fk-spec-2.md) (FK/2), and conformance is now *demonstrated*
+> by running the language-neutral TCK in [`tck/`](tck/PROTOCOL.md) against a
+> driver, rather than asserted. The FK/1 evidence below is kept as history; the
+> FK/1 golden vectors are converted into TCK cases under
+> `tck/cases/legacy-fk1/`.
+
 What every implementation in this composite must agree on to be considered
 conforming (see [`ALGORITHM.md`](ALGORITHM.md) for the full algorithm):
 

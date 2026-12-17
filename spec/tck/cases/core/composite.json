@@ -1,0 +1,116 @@
+[
+  {
+    "name": "spec-example",
+    "level": "core",
+    "profile": "fk2",
+    "description": "8.4/Appendix C: the worked example and its digest.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "e",
+        "name": "env",
+        "instance": "prod"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "u",
+        "name": "user",
+        "instance": "42",
+        "version": 302400000000
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "u",
+          "e"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:profile_:tenv_prod:v1:tuser_42:v302400000000"
+      },
+      {
+        "op": "key.digest",
+        "key": "k",
+        "expect": "a9d145d7d7bb65dceacf46a44aeaca73"
+      }
+    ]
+  },
+  {
+    "name": "group-id",
+    "level": "core",
+    "profile": "fk2",
+    "description": "8.1: the group id follows the key name after '_'.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "org_list",
+        "tags": [
+          "a"
+        ],
+        "group": "us"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:org%5Flist_us:ta_1:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k",
+        "expect": "695eccc7c9904e174565515b6bcfec5e"
+      }
+    ]
+  },
+  {
+    "name": "digest-format-and-utf8",
+    "level": "core",
+    "profile": "fk2",
+    "description": "9.1: MD5 over the UTF-8 octets, 32 lowercase hex characters.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "city",
+        "instance": "m\u00fcnchen"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "c",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.digest",
+        "key": "k",
+        "expect": {
+          "$regex": "^[0-9a-f]{32}$"
+        }
+      },
+      {
+        "op": "key.digest",
+        "key": "k",
+        "expect": "9a41c6686914c8eecd283c1887a7f90c"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": {
+          "$regex": "^fk2:"
+        }
+      }
+    ]
+  }
+]

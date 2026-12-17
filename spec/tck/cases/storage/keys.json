@@ -1,0 +1,530 @@
+[
+  {
+    "name": "key-resolves-stored-versions-and-bump-changes-it",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "8/13: a key renders stored versions; bumping one tag changes the digest; the version key is updated.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "e",
+        "name": "env",
+        "instance": "prod"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "u",
+          "e"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:profile_:tenv_prod:v1:tuser_42:v302400000000"
+      },
+      {
+        "op": "key.digest",
+        "key": "k",
+        "expect": "a9d145d7d7bb65dceacf46a44aeaca73"
+      },
+      {
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000001"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:profile_:tenv_prod:v1:tuser_42:v302400000001"
+      },
+      {
+        "op": "key.digest",
+        "key": "k",
+        "expect": "158476e65afc13d51634bea1b56cc7bd"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42",
+        "expect": "302400000001"
+      }
+    ]
+  },
+  {
+    "name": "key-resolution-seeds-absent-versions",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.6: tags found absent in the bulk fetch are seeded individually; supply order is irrelevant.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "b",
+        "instance": "2"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "b",
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1:v302400000000:tb_2:v302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:a_1",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:b_2",
+        "expect": "302400000000"
+      }
+    ]
+  },
+  {
+    "name": "unrelated-bump-keeps-key",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "1: a bump of a tag not in the key does not change the key; resolution is fresh each time (13.9), seeing external increments.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "b",
+        "instance": "2"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1:v302400000000"
+      },
+      {
+        "op": "tag.increment",
+        "tag": "b",
+        "expect": "302400000001"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1:v302400000000"
+      },
+      {
+        "op": "store.incr",
+        "key": "fk2:v:a_1",
+        "expect": "302400000001"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1:v302400000001"
+      }
+    ]
+  },
+  {
+    "name": "vtags-use-stored-versions",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "10: vtags carry the resolved stored version.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "e",
+        "name": "env",
+        "instance": "prod"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "u",
+          "e"
+        ]
+      },
+      {
+        "op": "key.vtags",
+        "key": "k",
+        "expect": {
+          "vtags": [
+            "env:prod@v1",
+            "user:42@v302400000000"
+          ],
+          "surrogate_keys": [
+            "env:prod",
+            "user:42"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "bulk-fetch-one-get-multi-per-group",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.6: all standard tags of one handler group resolve in exactly one get_multi.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "b",
+        "instance": "2"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "c",
+        "name": "c",
+        "instance": "3"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "e",
+        "name": "env",
+        "instance": "prod"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b",
+          "c",
+          "e"
+        ]
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "b",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "c",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.stats_reset"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1:v302400000000:tb_2:v302400000000:tc_3:v302400000000:tenv_prod:v1"
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 1,
+          "set_multi": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "bulk-fetch-per-handler-group",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.6: two handler groups cost one get_multi each.",
+    "steps": [
+      {
+        "op": "store.use",
+        "kind": "memory",
+        "name": "h2"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "b",
+        "instance": "2"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "c",
+        "name": "c",
+        "instance": "3",
+        "handler": "h2"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "b",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "c",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.stats_reset"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1:v302400000000:tb_2:v302400000000:tc_3:v302400000000"
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 1,
+          "set_multi": 0
+        }
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 1,
+          "set_multi": 0
+        },
+        "handler": "h2"
+      }
+    ]
+  },
+  {
+    "name": "constants-excluded-from-bulk-fetch",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.6: a key of constants makes no storage call.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "b",
+        "instance": "2"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1:v1:tb_2:v1"
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 0,
+          "set_multi": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "ring-handler-merge-order",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "11.4/13.6: a ring's default handler applies unless the tag spec names one; each group costs one get_multi.",
+    "steps": [
+      {
+        "op": "store.use",
+        "kind": "memory",
+        "name": "h2"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "ring.define",
+        "ring": "R",
+        "name": "r",
+        "tags": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b",
+            "handler": "default"
+          }
+        ],
+        "defaults": {
+          "handler": "h2"
+        }
+      },
+      {
+        "op": "ring.key",
+        "ref": "k",
+        "ring": "R",
+        "instances": {
+          "a": "1",
+          "b": "2"
+        }
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:r_:ta_1:v302400000000:tb_2:v302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:a_1",
+        "handler": "h2",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:a_1",
+        "expect": null
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:b_2",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.stats_reset"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:r_:ta_1:v302400000000:tb_2:v302400000000"
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 1,
+          "set_multi": 0
+        }
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 1,
+          "set_multi": 0
+        },
+        "handler": "h2"
+      }
+    ]
+  }
+]

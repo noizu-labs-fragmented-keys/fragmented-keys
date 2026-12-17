@@ -1,0 +1,192 @@
+[
+  {
+    "name": "handler-get-set-multi-nx-incr",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.1: get/set/get_multi/set_nx/incr semantics.",
+    "steps": [
+      {
+        "op": "store.get",
+        "key": "k1",
+        "expect": null
+      },
+      {
+        "op": "store.set",
+        "key": "k1",
+        "value": "v1"
+      },
+      {
+        "op": "store.get",
+        "key": "k1",
+        "expect": "v1"
+      },
+      {
+        "op": "store.set",
+        "key": "k2",
+        "value": "v2"
+      },
+      {
+        "op": "store.get_multi",
+        "keys": [
+          "k1",
+          "nope",
+          "k2"
+        ],
+        "expect": {
+          "k1": "v1",
+          "k2": "v2"
+        }
+      },
+      {
+        "op": "store.set_nx",
+        "key": "k1",
+        "value": "other",
+        "expect": false
+      },
+      {
+        "op": "store.get",
+        "key": "k1",
+        "expect": "v1"
+      },
+      {
+        "op": "store.set_nx",
+        "key": "k3",
+        "value": "v3",
+        "expect": true
+      },
+      {
+        "op": "store.get",
+        "key": "k3",
+        "expect": "v3"
+      },
+      {
+        "op": "store.incr",
+        "key": "ctr",
+        "expect": "1"
+      },
+      {
+        "op": "store.incr",
+        "key": "ctr",
+        "expect": "2"
+      },
+      {
+        "op": "store.get",
+        "key": "ctr",
+        "expect": "2"
+      }
+    ]
+  },
+  {
+    "name": "handler-incr-rejects-non-integers",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.1: incr on anything but a canonical int64, or on max, fails with not_integer.",
+    "steps": [
+      {
+        "op": "store.set",
+        "key": "a",
+        "value": "abc"
+      },
+      {
+        "op": "store.incr",
+        "expect_error": "not_integer",
+        "key": "a"
+      },
+      {
+        "op": "store.set",
+        "key": "b",
+        "value": "007"
+      },
+      {
+        "op": "store.incr",
+        "expect_error": "not_integer",
+        "key": "b"
+      },
+      {
+        "op": "store.set",
+        "key": "c",
+        "value": "1.5"
+      },
+      {
+        "op": "store.incr",
+        "expect_error": "not_integer",
+        "key": "c"
+      },
+      {
+        "op": "store.set",
+        "key": "d",
+        "value": "9223372036854775807"
+      },
+      {
+        "op": "store.incr",
+        "expect_error": "not_integer",
+        "key": "d"
+      },
+      {
+        "op": "store.get",
+        "key": "d",
+        "expect": "9223372036854775807"
+      }
+    ]
+  },
+  {
+    "name": "handler-ttl-and-incr-keeps-ttl",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.1/13.8: ttl_s expires entries on the driver clock; incr leaves the TTL unchanged.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "store.set",
+        "key": "t",
+        "value": "v",
+        "ttl_s": 10
+      },
+      {
+        "op": "store.set",
+        "key": "c",
+        "value": "5",
+        "ttl_s": 10
+      },
+      {
+        "op": "store.incr",
+        "key": "c",
+        "expect": "6"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:09Z"
+      },
+      {
+        "op": "store.get",
+        "key": "t",
+        "expect": "v"
+      },
+      {
+        "op": "store.get",
+        "key": "c",
+        "expect": "6"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:10Z"
+      },
+      {
+        "op": "store.get",
+        "key": "t",
+        "expect": null
+      },
+      {
+        "op": "store.get",
+        "key": "c",
+        "expect": null
+      }
+    ]
+  }
+]

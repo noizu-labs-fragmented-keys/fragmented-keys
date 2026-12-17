@@ -1,0 +1,111 @@
+[
+  {
+    "name": "epoch-tag-defaults",
+    "level": "core",
+    "profile": "fk2",
+    "description": "12.1/12.2: the epoch tag is constant epoch/global, default version 1, taking the config epoch or an explicit version; the prefix applies.",
+    "steps": [
+      {
+        "op": "tag.epoch",
+        "ref": "a",
+        "expect": {
+          "rendered": "epoch_global"
+        }
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "1"
+      },
+      {
+        "op": "config.set",
+        "epoch": 2,
+        "prefix": "GNP"
+      },
+      {
+        "op": "tag.epoch",
+        "ref": "b",
+        "expect": {
+          "rendered": "epoch_globalGNP"
+        }
+      },
+      {
+        "op": "tag.version",
+        "tag": "b",
+        "expect": "2"
+      },
+      {
+        "op": "tag.epoch",
+        "ref": "c",
+        "version": 9,
+        "prefix": ""
+      },
+      {
+        "op": "tag.version",
+        "tag": "c",
+        "expect": "9"
+      }
+    ]
+  },
+  {
+    "name": "epoch-bump-changes-every-key",
+    "level": "core",
+    "profile": "fk2",
+    "description": "12.2: raising the epoch changes the digest of every key that carries it.",
+    "steps": [
+      {
+        "op": "tag.epoch",
+        "ref": "e1"
+      },
+      {
+        "op": "tag.epoch",
+        "ref": "e2",
+        "version": 2
+      },
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "page",
+        "instance": "careers"
+      },
+      {
+        "op": "key.new",
+        "ref": "k1",
+        "name": "content",
+        "tags": [
+          "e1",
+          "a"
+        ]
+      },
+      {
+        "op": "key.new",
+        "ref": "k2",
+        "name": "content",
+        "tags": [
+          "e2",
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k1",
+        "expect": "fk2:content_:tepoch_global:v1:tpage_careers:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k1",
+        "expect": "0462e31df9c2f9c8c8ab9325a3060a50"
+      },
+      {
+        "op": "key.raw",
+        "key": "k2",
+        "expect": "fk2:content_:tepoch_global:v2:tpage_careers:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k2",
+        "expect": "12a7b78f41e32b7a4889a845d719d154"
+      }
+    ]
+  }
+]

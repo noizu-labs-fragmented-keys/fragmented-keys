@@ -1,0 +1,61 @@
+[
+  {
+    "name": "prefix-resolved-at-construction",
+    "level": "core",
+    "profile": "fk2",
+    "description": "4.3: a tag's prefix is fixed at construction: explicit, else process default; a later change does not rename it.",
+    "steps": [
+      {
+        "op": "config.set",
+        "prefix": "G1"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "t",
+        "instance": "i",
+        "expect": {
+          "rendered": "t_iG1"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "t",
+        "instance": "i",
+        "prefix": "X",
+        "expect": {
+          "rendered": "t_iX"
+        }
+      },
+      {
+        "op": "config.set",
+        "prefix": "G2"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "c",
+        "name": "t",
+        "instance": "i",
+        "expect": {
+          "rendered": "t_iG2"
+        }
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:tt_iG1:v1:tt_iG2:v1:tt_iX:v1"
+      }
+    ]
+  }
+]

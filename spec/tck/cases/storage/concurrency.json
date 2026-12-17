@@ -1,0 +1,67 @@
+[
+  {
+    "name": "parallel-increments-are-atomic",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "15.1: 8 workers x 50 increments of an unseeded tag give exactly seed + 400.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.increment_parallel",
+        "tag": "u",
+        "workers": 8,
+        "times": 50
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000400"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42",
+        "expect": "302400000400"
+      }
+    ]
+  },
+  {
+    "name": "concurrent-first-readers-converge",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "15.3: concurrent first-time resolutions all return one version.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.version_parallel",
+        "tag": "u",
+        "workers": 16,
+        "expect": {
+          "distinct": 1
+        }
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      }
+    ]
+  }
+]
