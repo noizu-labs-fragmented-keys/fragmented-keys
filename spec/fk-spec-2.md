@@ -2,7 +2,7 @@
 
 ```
 Status:        Draft (normative once merged to main)
-Spec version:  2.0.0-draft.2
+Spec version:  2.0.0-draft.3
 Date:          2026-12-18
 Supersedes:    spec/ALGORITHM.md and spec/CONFORMANCE.md as the normative
                text. FK/1 is retained, frozen, as Appendix B.
@@ -354,7 +354,8 @@ empty string. A standard tag with no resolvable instance MUST fail with
 
 11.6 A ring-built key carries the implicit epoch tag (Section 12) exactly like
 an ad-hoc key. Its prefix is the ring's default prefix if set, else the
-process default (4.3); its version is the process epoch when the key is built.
+process default (4.3), and its version is the process epoch, both evaluated
+**at resolution time** (12.2).
 A tag spec that is itself the epoch tag (name `epoch`, instance `global`)
 replaces the implicit one.
 
@@ -375,10 +376,14 @@ pinned to read an older generation, or declared by a ring spec), that tag is
 used and no implicit one is added.
 
 12.2 **Version and prefix.** The version is the *process epoch*, taken from
-configuration, default `1`; the prefix is resolved like any tag's (4.3). Both
-are captured **when the key is built**: raising the epoch changes every key
-built afterwards, which busts all of them at once, while a key object built
-earlier keeps its epoch.
+configuration, default `1`. For the implicit epoch tag, version and prefix
+(the ring's default prefix if the key was built by a ring, else the process
+default prefix) are read **at resolution time**, that is, whenever the
+composite string is computed, not when the key object is built. A long-lived
+key object or ring template therefore observes an epoch bump: raising the epoch
+changes every key's next resolution, which busts all of them at once. (An
+explicit epoch tag, 12.1, keeps the version it was given.) This differs from
+ordinary tags, whose prefix is fixed at construction (4.3).
 
 12.3 It is an ordinary constant tag: it sorts canonically (6.4) and appears in
 vtags and surrogate keys. With empty prefix its rendered name is
@@ -473,6 +478,8 @@ carry a TTL.
   the default and is not specified here.
 * **On-increment override.** `increment` and `reset` MAY carry an explicit TTL
   (seconds, or `none`); it replaces the effective TTL for that write only.
+  Implementations MUST expose this optional TTL on `increment` and `reset` in
+  their **public API**, not only in test tooling (conformance level: Storage).
 * **Expiry is repair.** A version key lost to expiry (or eviction) is re-seeded
   (13.3). By 5.5 the new value exceeds every earlier one provided fewer than 10
   increments per millisecond occurred on average since the previous seed and
@@ -670,6 +677,7 @@ FK/2, so call sites need no change.
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.0-draft.3 | 2026-12-18 | Implicit epoch version and prefix are read at resolution time, not captured at key build (11.6, 12.2); the optional TTL on `increment` and `reset` is REQUIRED in the public API, Storage level (13.8). |
 | 2.0.0-draft.2 | 2026-12-18 | Owner review: rendered tag name is `enc(tag)_enc(instance)_enc(prefix)` with both separators always present (instance/prefix ambiguity removed, 4.4/4.5); the epoch tag is implicit on every key, no ring opt-in (11.6, 12); version-key TTL policy replaces "SHOULD NOT expire": 21-day default, per-kind table, on-increment override, TTL on seed and increment, uniqueness argument re-derived for normal expiry (5.5, 13.8, 18.4); handler `incr` takes a TTL (13.1); "driver" renamed "conformance shim". |
 | 2.0.0-draft.1 | 2026-12-18 | First FK/2 draft: int64 versions seeded from a fixed epoch, `SET NX` seeding, atomic increment, canonical order, percent-encoded composite string with `fk2:` marker, key-ring merge order, sidecar, conformance levels and TCK. FK/1 frozen as Appendix B. |
 

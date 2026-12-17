@@ -19,8 +19,7 @@ import (
 type keyDef struct {
 	name, group string
 	tags        []*tag
-	epochVer    int64 // 12.1: captured when the key is built
-	epochPrefix string
+	ringPrefix  *string // 12.2: ring default prefix; the epoch is read at resolution
 }
 
 type spec struct {
@@ -230,15 +229,20 @@ func (s *server) store(p params) *handler {
 	return h
 }
 
-// withEpoch implements 12.1: the epoch constant tag is added unless the key
-// already carries a tag named epoch with instance global.
-func (k *keyDef) withEpoch() []*tag {
+// withEpoch implements 12.1/12.2: the epoch constant tag is added unless the
+// key already carries a tag named epoch with instance global; its version and
+// prefix are read now (resolution time), not when the key was built.
+func (s *server) withEpoch(k *keyDef) []*tag {
 	for _, t := range k.tags {
 		if t.name == "epoch" && t.instance == "global" {
 			return k.tags
 		}
 	}
-	e := &tag{constant: true, name: "epoch", instance: "global", prefix: k.epochPrefix, version: k.epochVer, handler: "default"}
+	pfx := s.prefix
+	if k.ringPrefix != nil {
+		pfx = *k.ringPrefix
+	}
+	e := &tag{constant: true, name: "epoch", instance: "global", prefix: pfx, version: s.epoch, handler: "default"}
 	return append(append([]*tag(nil), k.tags...), e)
 }
 
@@ -256,7 +260,7 @@ func (s *server) composite(k *keyDef) (string, []resolved, error) {
 	if k.name == "" {
 		return "", nil, ferr("invalid_input", "key name must not be empty")
 	}
-	rs, err := s.resolve(k.withEpoch())
+	rs, err := s.resolve(s.withEpoch(k))
 	if err != nil {
 		return "", nil, err
 	}
@@ -350,10 +354,7 @@ func (s *server) ringKey(p params) *keyDef {
 		}
 		k.tags = append(k.tags, t)
 	}
-	k.epochVer, k.epochPrefix = s.epoch, s.prefix // 11.6: implicit epoch, ring prefix wins
-	if r.prefix != nil {
-		k.epochPrefix = *r.prefix
-	}
+	k.ringPrefix = r.prefix // 11.6
 	return k
 }
 
@@ -578,7 +579,7 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		return map[string]any{"distinct": len(seen)}, e
 
 	case "key.new":
-		k := &keyDef{name: p.str("name"), group: p.strOr("group", ""), epochVer: s.epoch, epochPrefix: s.prefix}
+		k := &keyDef{name: p.str("name"), group: p.strOr("group", "")}
 		for _, r := range p.strs("tags") {
 			t, ok := s.tags[r]
 			if !ok {
