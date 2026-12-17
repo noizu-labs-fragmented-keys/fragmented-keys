@@ -1,0 +1,720 @@
+[
+  {
+    "name": "a-tag-order-same-key",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "12.3/13.3: A seeds and increments a tag; B builds the same key with tags listed in another order: identical key.raw and key.digest, and B reads A's version.",
+    "steps": [
+      {
+        "shim": "both",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "a",
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000001"
+      },
+      {
+        "shim": "a",
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "u",
+          "o"
+        ]
+      },
+      {
+        "shim": "a",
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:profile_:tepoch_global_:v1:torg_7_:v302400000000:tuser_42_:v302400000001"
+      },
+      {
+        "shim": "a",
+        "op": "key.digest",
+        "key": "k",
+        "expect": "0eb0c5f229babb3f4d07ea910d2145fd"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "b",
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "o",
+          "u"
+        ]
+      },
+      {
+        "shim": "b",
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:profile_:tepoch_global_:v1:torg_7_:v302400000000:tuser_42_:v302400000001"
+      },
+      {
+        "shim": "b",
+        "op": "key.digest",
+        "key": "k",
+        "expect": "0eb0c5f229babb3f4d07ea910d2145fd"
+      },
+      {
+        "shim": "b",
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000001"
+      }
+    ]
+  },
+  {
+    "name": "b-value-at-digest",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "14/13.3: A stores a value under its digest; B, deriving the digest itself, reads it back.",
+    "steps": [
+      {
+        "shim": "both",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "a",
+        "op": "tag.increment",
+        "tag": "u"
+      },
+      {
+        "shim": "a",
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "u",
+          "o"
+        ]
+      },
+      {
+        "shim": "a",
+        "op": "key.digest",
+        "key": "k",
+        "expect": "0eb0c5f229babb3f4d07ea910d2145fd"
+      },
+      {
+        "shim": "a",
+        "op": "store.set",
+        "key": "0eb0c5f229babb3f4d07ea910d2145fd",
+        "value": "hello-from-a",
+        "ttl_s": 60
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "b",
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "o",
+          "u"
+        ]
+      },
+      {
+        "shim": "b",
+        "op": "key.digest",
+        "key": "k",
+        "expect": "0eb0c5f229babb3f4d07ea910d2145fd"
+      },
+      {
+        "shim": "b",
+        "op": "store.get",
+        "key": "0eb0c5f229babb3f4d07ea910d2145fd",
+        "expect": "hello-from-a"
+      }
+    ]
+  },
+  {
+    "name": "c-increment-invalidates-across",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "13.4: B increments; A observes the new version and a different digest, and the old digest's value is no longer reachable by A's key.",
+    "steps": [
+      {
+        "shim": "both",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "a",
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000001"
+      },
+      {
+        "shim": "a",
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "u",
+          "o"
+        ]
+      },
+      {
+        "shim": "a",
+        "op": "key.digest",
+        "key": "k",
+        "expect": "0eb0c5f229babb3f4d07ea910d2145fd"
+      },
+      {
+        "shim": "a",
+        "op": "store.set",
+        "key": "0eb0c5f229babb3f4d07ea910d2145fd",
+        "value": "old",
+        "ttl_s": 60
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "b",
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000002"
+      },
+      {
+        "shim": "a",
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000002"
+      },
+      {
+        "shim": "a",
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:profile_:tepoch_global_:v1:torg_7_:v302400000000:tuser_42_:v302400000002"
+      },
+      {
+        "shim": "a",
+        "op": "key.digest",
+        "key": "k",
+        "expect": "959f3f9b39d8f1b0147b3ea285f7d6c6"
+      },
+      {
+        "shim": "a",
+        "op": "store.get",
+        "key": "959f3f9b39d8f1b0147b3ea285f7d6c6",
+        "expect": null
+      },
+      {
+        "shim": "b",
+        "op": "store.get",
+        "key": "0eb0c5f229babb3f4d07ea910d2145fd",
+        "expect": "old"
+      }
+    ]
+  },
+  {
+    "name": "d-seed-nx-converges",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "13.3/15.3: A seeds first (its clock); B, with a later clock, adopts A's value instead of seeding its own.",
+    "steps": [
+      {
+        "shim": "a",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "shim": "b",
+        "op": "clock.set",
+        "iso": "2027-01-01T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "a",
+        "op": "tag.seed",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "shim": "b",
+        "op": "tag.seed",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "shim": "b",
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "shim": "a",
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "302400000000"
+      }
+    ]
+  },
+  {
+    "name": "d-seed-planted-value-adopted",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "13.3/15.3: A plants a value as a concurrent seeder; B adopts it, and a later A read agrees.",
+    "steps": [
+      {
+        "shim": "a",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "shim": "b",
+        "op": "clock.set",
+        "iso": "2027-01-01T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "a",
+        "op": "tag.seed",
+        "tag": "u",
+        "plant": "555",
+        "expect": "555"
+      },
+      {
+        "shim": "b",
+        "op": "tag.seed",
+        "tag": "u",
+        "expect": "555"
+      },
+      {
+        "shim": "a",
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "555"
+      },
+      {
+        "shim": "b",
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "555"
+      }
+    ]
+  },
+  {
+    "name": "e-version-ttl-visible",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "13.8: A writes version keys under the per-kind TTL policy; B sees the remaining TTLs through store.raw_ttl (session 1h, default 21d).",
+    "steps": [
+      {
+        "shim": "both",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "session": 3600
+        }
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "s",
+        "name": "session",
+        "instance": "x"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "a",
+        "op": "tag.version",
+        "tag": "s",
+        "expect": "302400000000"
+      },
+      {
+        "shim": "a",
+        "op": "tag.version",
+        "tag": "o",
+        "expect": "302400000000"
+      },
+      {
+        "shim": "b",
+        "op": "store.raw_ttl",
+        "key": "fk2:v:session_x_",
+        "expect": {
+          "$range": [
+            3500000,
+            3600000
+          ]
+        }
+      },
+      {
+        "shim": "b",
+        "op": "store.raw_ttl",
+        "key": "fk2:v:org_7_",
+        "expect": {
+          "$range": [
+            1814300000,
+            1814400000
+          ]
+        }
+      },
+      {
+        "shim": "a",
+        "op": "tag.increment",
+        "tag": "s",
+        "ttl": 7200,
+        "expect": "302400000001"
+      },
+      {
+        "shim": "b",
+        "op": "store.raw_ttl",
+        "key": "fk2:v:session_x_",
+        "expect": {
+          "$range": [
+            7100000,
+            7200000
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "f-sidecar-metadata",
+    "level": "metadata",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "16: A writes a value and sidecar with meta.put; B, with a different clock, reads them back via meta.get: value, stored_at, origin_request_id, ttl_s all A's; a key never written reads as null/null.",
+    "steps": [
+      {
+        "shim": "a",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00.789Z"
+      },
+      {
+        "shim": "b",
+        "op": "clock.set",
+        "iso": "2027-01-01T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "a",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "a",
+        "op": "tag.increment",
+        "tag": "u"
+      },
+      {
+        "shim": "a",
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "u",
+          "o"
+        ]
+      },
+      {
+        "shim": "a",
+        "op": "meta.put",
+        "key": "k",
+        "value": "payload",
+        "ttl_s": 60,
+        "origin_request_id": "req-a-1",
+        "expect": {
+          "digest": "46cef0fc650727d80c6b19c66cb3056f"
+        }
+      },
+      {
+        "shim": "a",
+        "op": "key.new",
+        "ref": "other",
+        "name": "profile",
+        "tags": [
+          "u"
+        ]
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "b",
+        "op": "key.new",
+        "ref": "k",
+        "name": "profile",
+        "tags": [
+          "o",
+          "u"
+        ]
+      },
+      {
+        "shim": "b",
+        "op": "key.new",
+        "ref": "other",
+        "name": "never-written",
+        "tags": [
+          "u"
+        ]
+      },
+      {
+        "shim": "b",
+        "op": "meta.get",
+        "keys": [
+          "k",
+          "other"
+        ],
+        "expect": [
+          {
+            "value": "payload",
+            "meta": {
+              "stored_at": "2026-12-17T00:00:00Z",
+              "origin_request_id": "req-a-1",
+              "ttl_s": 60
+            }
+          },
+          {
+            "value": null,
+            "meta": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "g-ring-key-equals-adhoc",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "redis"
+    ],
+    "description": "11: a key built from a ring in A equals the ad-hoc key (same name, tags) in B.",
+    "steps": [
+      {
+        "shim": "both",
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "shim": "a",
+        "op": "ring.define",
+        "ring": "r",
+        "name": "ring-key",
+        "defaults": {},
+        "tags": [
+          {
+            "name": "user"
+          },
+          {
+            "name": "org"
+          }
+        ]
+      },
+      {
+        "shim": "a",
+        "op": "ring.key",
+        "ref": "rk",
+        "ring": "r",
+        "instances": {
+          "user": "42",
+          "org": "7"
+        }
+      },
+      {
+        "shim": "a",
+        "op": "key.raw",
+        "key": "rk",
+        "expect": "fk2:ring-key_:tepoch_global_:v1:torg_7_:v302400000000:tuser_42_:v302400000000"
+      },
+      {
+        "shim": "a",
+        "op": "key.digest",
+        "key": "rk",
+        "expect": "9d6599a91a29f80f676545ea214c2ebd"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "shim": "b",
+        "op": "tag.standard",
+        "ref": "o",
+        "name": "org",
+        "instance": "7"
+      },
+      {
+        "shim": "b",
+        "op": "key.new",
+        "ref": "adhoc",
+        "name": "ring-key",
+        "tags": [
+          "o",
+          "u"
+        ]
+      },
+      {
+        "shim": "b",
+        "op": "key.raw",
+        "key": "adhoc",
+        "expect": "fk2:ring-key_:tepoch_global_:v1:torg_7_:v302400000000:tuser_42_:v302400000000"
+      },
+      {
+        "shim": "b",
+        "op": "key.digest",
+        "key": "adhoc",
+        "expect": "9d6599a91a29f80f676545ea214c2ebd"
+      }
+    ]
+  }
+]

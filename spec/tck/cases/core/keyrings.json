@@ -1,0 +1,267 @@
+[
+  {
+    "name": "ring-option-merge-order",
+    "level": "core",
+    "profile": "fk2",
+    "description": "11.4: prefix resolves tag spec > ring default > process default.",
+    "steps": [
+      {
+        "op": "config.set",
+        "prefix": "G"
+      },
+      {
+        "op": "ring.define",
+        "ring": "A",
+        "name": "r",
+        "tags": [
+          {
+            "name": "x",
+            "kind": "constant"
+          },
+          {
+            "name": "y",
+            "kind": "constant",
+            "prefix": "T"
+          }
+        ],
+        "defaults": {
+          "prefix": "R"
+        }
+      },
+      {
+        "op": "ring.define",
+        "ring": "B",
+        "name": "r",
+        "tags": [
+          {
+            "name": "z",
+            "kind": "constant"
+          }
+        ]
+      },
+      {
+        "op": "ring.key",
+        "ref": "ka",
+        "ring": "A",
+        "instances": {
+          "x": "1",
+          "y": "1"
+        }
+      },
+      {
+        "op": "key.raw",
+        "key": "ka",
+        "expect": "fk2:r_:tepoch_global_R:v1:tx_1_R:v1:ty_1_T:v1"
+      },
+      {
+        "op": "ring.key",
+        "ref": "kb",
+        "ring": "B",
+        "instances": {
+          "z": "1"
+        }
+      },
+      {
+        "op": "key.raw",
+        "key": "kb",
+        "expect": "fk2:r_:tepoch_global_G:v1:tz_1_G:v1"
+      }
+    ]
+  },
+  {
+    "name": "ring-key-equals-adhoc-key",
+    "level": "core",
+    "profile": "fk2",
+    "description": "11.7: a ring-built key equals the same tags built ad hoc, whatever order the ring lists them; a fixed spec instance beats the supplied one; group id is passed through.",
+    "steps": [
+      {
+        "op": "ring.define",
+        "ring": "R",
+        "name": "orders",
+        "tags": [
+          {
+            "name": "b",
+            "kind": "constant"
+          },
+          {
+            "name": "a",
+            "kind": "constant",
+            "instance": "fixed",
+            "version": 4
+          }
+        ]
+      },
+      {
+        "op": "ring.key",
+        "ref": "kr",
+        "ring": "R",
+        "group": "eu",
+        "instances": {
+          "a": "ignored",
+          "b": "2"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "fixed",
+        "version": 4
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "b",
+        "instance": "2"
+      },
+      {
+        "op": "key.new",
+        "ref": "ka",
+        "name": "orders",
+        "tags": [
+          "b",
+          "a"
+        ],
+        "group": "eu"
+      },
+      {
+        "op": "key.raw",
+        "key": "kr",
+        "expect": "fk2:orders_eu:ta_fixed_:v4:tb_2_:v1:tepoch_global_:v1"
+      },
+      {
+        "op": "key.raw",
+        "key": "ka",
+        "expect": "fk2:orders_eu:ta_fixed_:v4:tb_2_:v1:tepoch_global_:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "kr",
+        "expect": "c40eba2dfdcb82a2a69dc17c33a6ab26"
+      }
+    ]
+  },
+  {
+    "name": "ring-implicit-epoch",
+    "level": "core",
+    "profile": "fk2",
+    "description": "11.6/12.1: a ring-built key carries the implicit epoch tag, with the ring's default prefix; an explicit epoch spec wins over it.",
+    "steps": [
+      {
+        "op": "config.set",
+        "epoch": 3
+      },
+      {
+        "op": "ring.define",
+        "ring": "R",
+        "name": "e",
+        "tags": [
+          {
+            "name": "a",
+            "kind": "constant"
+          }
+        ],
+        "defaults": {
+          "prefix": "P"
+        }
+      },
+      {
+        "op": "ring.key",
+        "ref": "k",
+        "ring": "R",
+        "instances": {
+          "a": "1"
+        }
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:e_:ta_1_P:v1:tepoch_global_P:v3"
+      },
+      {
+        "op": "config.set",
+        "epoch": 4
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:e_:ta_1_P:v1:tepoch_global_P:v4"
+      },
+      {
+        "op": "ring.define",
+        "ring": "R2",
+        "name": "e",
+        "tags": [
+          {
+            "name": "epoch",
+            "kind": "constant",
+            "instance": "global",
+            "version": 5
+          },
+          {
+            "name": "a",
+            "kind": "constant"
+          }
+        ]
+      },
+      {
+        "op": "ring.key",
+        "ref": "k2",
+        "ring": "R2",
+        "instances": {
+          "a": "1"
+        }
+      },
+      {
+        "op": "key.raw",
+        "key": "k2",
+        "expect": "fk2:e_:ta_1_:v1:tepoch_global_:v5"
+      }
+    ]
+  },
+  {
+    "name": "ring-errors",
+    "level": "core",
+    "profile": "fk2",
+    "description": "11.2/11.5: duplicate tag names are invalid_input; a standard tag with no instance is bad_request.",
+    "steps": [
+      {
+        "op": "ring.define",
+        "expect_error": "invalid_input",
+        "ring": "D",
+        "name": "d",
+        "tags": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "a"
+          }
+        ]
+      },
+      {
+        "op": "ring.define",
+        "ring": "R",
+        "name": "r",
+        "tags": [
+          {
+            "name": "a"
+          }
+        ]
+      },
+      {
+        "op": "ring.key",
+        "expect_error": "bad_request",
+        "ref": "k",
+        "ring": "R",
+        "instances": {}
+      },
+      {
+        "op": "ring.key",
+        "expect_error": "unknown_ref",
+        "ref": "k",
+        "ring": "nope"
+      }
+    ]
+  }
+]

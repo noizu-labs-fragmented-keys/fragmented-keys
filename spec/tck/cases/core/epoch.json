@@ -1,0 +1,178 @@
+[
+  {
+    "name": "epoch-tag-defaults",
+    "level": "core",
+    "profile": "fk2",
+    "description": "12.1/12.2: the epoch tag is constant epoch/global, default version 1, taking the config epoch or an explicit version; the prefix applies.",
+    "steps": [
+      {
+        "op": "tag.epoch",
+        "ref": "a",
+        "expect": {
+          "rendered": "epoch_global_"
+        }
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "1"
+      },
+      {
+        "op": "config.set",
+        "epoch": 2,
+        "prefix": "GNP"
+      },
+      {
+        "op": "tag.epoch",
+        "ref": "b",
+        "expect": {
+          "rendered": "epoch_global_GNP"
+        }
+      },
+      {
+        "op": "tag.version",
+        "tag": "b",
+        "expect": "2"
+      },
+      {
+        "op": "tag.epoch",
+        "ref": "c",
+        "version": 9,
+        "prefix": ""
+      },
+      {
+        "op": "tag.version",
+        "tag": "c",
+        "expect": "9"
+      }
+    ]
+  },
+  {
+    "name": "epoch-is-implicit-on-every-key",
+    "level": "core",
+    "profile": "fk2",
+    "description": "12.1/12.2: every FK/2 key carries epoch/global, even with no tags; there is no opt-out; version and prefix are read at resolution time, so a key built earlier observes a configuration change.",
+    "steps": [
+      {
+        "op": "key.new",
+        "ref": "k0",
+        "name": "bare",
+        "tags": []
+      },
+      {
+        "op": "key.raw",
+        "key": "k0",
+        "expect": "fk2:bare_:tepoch_global_:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k0",
+        "expect": "560fbf7e3a936953720ed82f01edcac1"
+      },
+      {
+        "op": "config.set",
+        "epoch": 2,
+        "prefix": "P"
+      },
+      {
+        "op": "key.new",
+        "ref": "k1",
+        "name": "bare",
+        "tags": []
+      },
+      {
+        "op": "key.raw",
+        "key": "k1",
+        "expect": "fk2:bare_:tepoch_global_P:v2"
+      },
+      {
+        "op": "key.raw",
+        "key": "k0",
+        "expect": "fk2:bare_:tepoch_global_P:v2"
+      }
+    ]
+  },
+  {
+    "name": "epoch-bump-changes-every-key",
+    "level": "core",
+    "profile": "fk2",
+    "description": "12.2: raising the epoch changes the digest of every key at its next resolution, including keys built before the bump.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "page",
+        "instance": "careers"
+      },
+      {
+        "op": "key.new",
+        "ref": "k1",
+        "name": "content",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k1",
+        "expect": "fk2:content_:tepoch_global_:v1:tpage_careers_:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k1",
+        "expect": "053916de70c3e3969811193405788697"
+      },
+      {
+        "op": "config.set",
+        "epoch": 2
+      },
+      {
+        "op": "key.new",
+        "ref": "k2",
+        "name": "content",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k2",
+        "expect": "fk2:content_:tepoch_global_:v2:tpage_careers_:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k2",
+        "expect": "247737bd834a6389c5dde39deec5f7ab"
+      },
+      {
+        "op": "key.raw",
+        "key": "k1",
+        "expect": "fk2:content_:tepoch_global_:v2:tpage_careers_:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k1",
+        "expect": "247737bd834a6389c5dde39deec5f7ab"
+      },
+      {
+        "op": "tag.epoch",
+        "ref": "old",
+        "version": 1
+      },
+      {
+        "op": "key.new",
+        "ref": "k3",
+        "name": "content",
+        "tags": [
+          "a",
+          "old"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k3",
+        "expect": "fk2:content_:tepoch_global_:v1:tpage_careers_:v1"
+      }
+    ]
+  }
+]

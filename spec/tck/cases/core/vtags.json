@@ -1,0 +1,109 @@
+[
+  {
+    "name": "vtags-canonical-and-raw",
+    "level": "core",
+    "profile": "fk2",
+    "description": "10: vtags/surrogate keys are in canonical order and use the raw, unencoded tag and instance; the prefix is excluded.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "u",
+        "name": "user",
+        "instance": "42",
+        "version": 17,
+        "prefix": "GNP"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "e",
+        "name": "env",
+        "instance": "prod"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "w",
+        "name": "a_b",
+        "instance": "c:d"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "u",
+          "e",
+          "w"
+        ]
+      },
+      {
+        "op": "key.vtags",
+        "key": "k",
+        "expect": {
+          "vtags": [
+            "a_b:c:d@v1",
+            "env:prod@v1",
+            "epoch:global@v1",
+            "user:42@v17"
+          ],
+          "surrogate_keys": [
+            "a_b:c:d",
+            "env:prod",
+            "epoch:global",
+            "user:42"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "vtags-epoch-and-dedupe",
+    "level": "core",
+    "profile": "fk2",
+    "description": "10.3/12: the epoch tag appears like any tag; duplicates appear once; negative versions render with '-'.",
+    "steps": [
+      {
+        "op": "tag.epoch",
+        "ref": "ep",
+        "version": 3
+      },
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "1",
+        "version": -2
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "a",
+        "instance": "1",
+        "version": -2
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "ep",
+          "a",
+          "b"
+        ]
+      },
+      {
+        "op": "key.vtags",
+        "key": "k",
+        "expect": {
+          "vtags": [
+            "a:1@v-2",
+            "epoch:global@v3"
+          ],
+          "surrogate_keys": [
+            "a:1",
+            "epoch:global"
+          ]
+        }
+      }
+    ]
+  }
+]

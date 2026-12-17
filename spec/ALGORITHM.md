@@ -1,5 +1,12 @@
 # Fragmented Keys — Algorithm (language-agnostic spec)
 
+> **Status note (2026-12-18).** This document describes the legacy profile
+> **FK/1** and is kept for the existing ports. The current, normative standard
+> is [`fk-spec-2.md`](fk-spec-2.md) (profile **FK/2**: int64 versions, canonical
+> tag order, percent-encoded composite string with an `fk2:` marker), proven by
+> the shared conformance suite in [`tck/`](tck/PROTOCOL.md). FK/1 is frozen as
+> Appendix B of that spec.
+
 Composite-owned. Consolidated from the Noizu framework reference doc
 (`skills/infrastructure-systems/noizu-frameworks/08-fragmented-keys.md`,
 which documents the Elixir package `fragmented_keys` 0.1.0); every language

@@ -1,0 +1,450 @@
+[
+  {
+    "name": "sidecar-shape",
+    "level": "metadata",
+    "profile": "fk2",
+    "description": "16.1/16.2: sidecar at <digest>:meta, compact JSON, members in order, seconds precision (truncated), value untouched.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00.789Z"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "kt",
+        "name": "v1",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "v1",
+        "tags": [
+          "kt"
+        ]
+      },
+      {
+        "op": "meta.put",
+        "key": "k",
+        "value": "payload",
+        "ttl_s": 60,
+        "origin_request_id": "req-1",
+        "expect": {
+          "digest": "3345d1a5a517af92cafff501bf70e745"
+        }
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745",
+        "expect": "payload"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745:meta",
+        "expect": "{\"stored_at\":\"2026-12-17T00:00:00Z\",\"origin_request_id\":\"req-1\",\"ttl_s\":60}"
+      }
+    ]
+  },
+  {
+    "name": "sidecar-null-ttl-and-escaping",
+    "level": "metadata",
+    "profile": "fk2",
+    "description": "16.2: ttl_s is null without a TTL; strings escape only quote, backslash and controls; non-ASCII stays raw; value bytes unchanged.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T01:02:03Z"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "kt",
+        "name": "v1",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "v1",
+        "tags": [
+          "kt"
+        ]
+      },
+      {
+        "op": "meta.put",
+        "key": "k",
+        "value": "m\u00fcnchen\n",
+        "origin_request_id": "a\"b\\c\u00e9\u0001",
+        "expect": {
+          "digest": "3345d1a5a517af92cafff501bf70e745"
+        }
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745",
+        "expect": "m\u00fcnchen\n"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745:meta",
+        "expect": "{\"stored_at\":\"2026-12-17T01:02:03Z\",\"origin_request_id\":\"a\\\"b\\\\c\u00e9\\u0001\",\"ttl_s\":null}"
+      }
+    ]
+  },
+  {
+    "name": "sidecar-same-ttl-as-value",
+    "level": "metadata",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "16.3: value and sidecar expire together.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "kt",
+        "name": "v1",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "v1",
+        "tags": [
+          "kt"
+        ]
+      },
+      {
+        "op": "meta.put",
+        "key": "k",
+        "value": "x",
+        "ttl_s": 60,
+        "origin_request_id": "r",
+        "expect": {
+          "digest": "3345d1a5a517af92cafff501bf70e745"
+        }
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:59Z"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745",
+        "expect": "x"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745:meta",
+        "expect": {
+          "$any": true
+        }
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:01:01Z"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745",
+        "expect": null
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745:meta",
+        "expect": null
+      }
+    ]
+  },
+  {
+    "name": "sidecar-written-in-one-round-trip",
+    "level": "metadata",
+    "profile": "fk2",
+    "description": "16.3: value and sidecar go out in one set_multi.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "kt",
+        "name": "v1",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "v1",
+        "tags": [
+          "kt"
+        ]
+      },
+      {
+        "op": "meta.put",
+        "key": "k",
+        "value": "x",
+        "origin_request_id": "r",
+        "expect": {
+          "digest": "3345d1a5a517af92cafff501bf70e745"
+        }
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 0,
+          "set_multi": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "sidecar-read-in-one-get-multi",
+    "level": "metadata",
+    "profile": "fk2",
+    "description": "16.4: values and sidecars of several keys come from a single get_multi; a missing key is a miss.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "k1t",
+        "name": "v1",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k1",
+        "name": "v1",
+        "tags": [
+          "k1t"
+        ]
+      },
+      {
+        "op": "tag.constant",
+        "ref": "k2t",
+        "name": "v2",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k2",
+        "name": "v2",
+        "tags": [
+          "k2t"
+        ]
+      },
+      {
+        "op": "tag.constant",
+        "ref": "k3t",
+        "name": "v3",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k3",
+        "name": "v3",
+        "tags": [
+          "k3t"
+        ]
+      },
+      {
+        "op": "meta.put",
+        "key": "k1",
+        "value": "one",
+        "ttl_s": 5,
+        "origin_request_id": "r1",
+        "expect": {
+          "digest": "3345d1a5a517af92cafff501bf70e745"
+        }
+      },
+      {
+        "op": "meta.put",
+        "key": "k2",
+        "value": "two",
+        "origin_request_id": "r2",
+        "expect": {
+          "digest": "3fbb71b2ce068a9e83250000a61a8a38"
+        }
+      },
+      {
+        "op": "store.stats_reset"
+      },
+      {
+        "op": "meta.get",
+        "keys": [
+          "k1",
+          "k3",
+          "k2"
+        ],
+        "expect": [
+          {
+            "value": "one",
+            "meta": {
+              "stored_at": "2026-12-17T00:00:00Z",
+              "origin_request_id": "r1",
+              "ttl_s": 5
+            }
+          },
+          {
+            "value": null,
+            "meta": null
+          },
+          {
+            "value": "two",
+            "meta": {
+              "stored_at": "2026-12-17T00:00:00Z",
+              "origin_request_id": "r2",
+              "ttl_s": null
+            }
+          }
+        ]
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 1,
+          "set_multi": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "sidecar-reader-tolerance",
+    "level": "metadata",
+    "profile": "fk2",
+    "description": "16.5: value without sidecar, malformed or incomplete sidecar give meta null; a sidecar without a value is a miss.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "k1t",
+        "name": "v1",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k1",
+        "name": "v1",
+        "tags": [
+          "k1t"
+        ]
+      },
+      {
+        "op": "tag.constant",
+        "ref": "k2t",
+        "name": "v2",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k2",
+        "name": "v2",
+        "tags": [
+          "k2t"
+        ]
+      },
+      {
+        "op": "tag.constant",
+        "ref": "k3t",
+        "name": "v3",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k3",
+        "name": "v3",
+        "tags": [
+          "k3t"
+        ]
+      },
+      {
+        "op": "tag.constant",
+        "ref": "k4t",
+        "name": "v4",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k4",
+        "name": "v4",
+        "tags": [
+          "k4t"
+        ]
+      },
+      {
+        "op": "store.raw_set",
+        "key": "3345d1a5a517af92cafff501bf70e745",
+        "value": "a"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "3fbb71b2ce068a9e83250000a61a8a38",
+        "value": "b"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "3fbb71b2ce068a9e83250000a61a8a38:meta",
+        "value": "not json"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "9d2b480542b86c96457eb038475702e1",
+        "value": "c"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "9d2b480542b86c96457eb038475702e1:meta",
+        "value": "{\"stored_at\":\"x\"}"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "799a02ce0b8eea8d057cdf8796901281:meta",
+        "value": "{\"stored_at\":\"2026-12-17T00:00:00Z\",\"origin_request_id\":\"r\",\"ttl_s\":null}"
+      },
+      {
+        "op": "meta.get",
+        "keys": [
+          "k1",
+          "k2",
+          "k3",
+          "k4"
+        ],
+        "expect": [
+          {
+            "value": "a",
+            "meta": null
+          },
+          {
+            "value": "b",
+            "meta": null
+          },
+          {
+            "value": "c",
+            "meta": null
+          },
+          {
+            "value": null,
+            "meta": null
+          }
+        ]
+      }
+    ]
+  }
+]

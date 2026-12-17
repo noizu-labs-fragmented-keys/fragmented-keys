@@ -1,0 +1,289 @@
+[
+  {
+    "name": "underscore-collision-distinct",
+    "level": "core",
+    "profile": "fk2",
+    "description": "4.4/7: tag 'a_b' instance 'c' and tag 'a' instance 'b_c' (both 'a_b_c' in FK/1) render differently.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "x",
+        "name": "a_b",
+        "instance": "c",
+        "expect": {
+          "rendered": "a%5Fb_c_"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "y",
+        "name": "a",
+        "instance": "b_c",
+        "expect": {
+          "rendered": "a_b%5Fc_"
+        }
+      },
+      {
+        "op": "key.new",
+        "ref": "kx",
+        "name": "k",
+        "tags": [
+          "x"
+        ]
+      },
+      {
+        "op": "key.new",
+        "ref": "ky",
+        "name": "k",
+        "tags": [
+          "y"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "kx",
+        "expect": "fk2:k_:ta%5Fb_c_:v1:tepoch_global_:v1"
+      },
+      {
+        "op": "key.raw",
+        "key": "ky",
+        "expect": "fk2:k_:ta_b%5Fc_:v1:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "delimiters-in-instance",
+    "level": "core",
+    "profile": "fk2",
+    "description": "7.1/7.2: ':' and '%' are encoded in one pass with uppercase hex; a literal '%5F' becomes '%255F' (the encoding is injective).",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "t",
+        "instance": "x:y",
+        "expect": {
+          "rendered": "t_x%3Ay_"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "t",
+        "instance": "50%",
+        "expect": {
+          "rendered": "t_50%25_"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "c",
+        "name": "t",
+        "instance": "%5F",
+        "expect": {
+          "rendered": "t_%255F_"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "d",
+        "name": "t",
+        "instance": "_",
+        "expect": {
+          "rendered": "t_%5F_"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "e",
+        "name": "t",
+        "instance": ":t:v1",
+        "expect": {
+          "rendered": "t_%3At%3Av1_"
+        }
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:tepoch_global_:v1:tt_x%3Ay_:v1"
+      }
+    ]
+  },
+  {
+    "name": "key-name-and-group-encoded",
+    "level": "core",
+    "profile": "fk2",
+    "description": "7.1: key name and group id are encoded like every free-text component.",
+    "steps": [
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "a_b:c%",
+        "tags": [],
+        "group": "g_h"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:a%5Fb%3Ac%25_g%5Fh:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "non-ascii-passthrough",
+    "level": "core",
+    "profile": "fk2",
+    "description": "7.2: only %, _ and : are encoded; non-ASCII, space and '~' pass through verbatim; no normalisation.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "city",
+        "instance": "m\u00fcnchen ~"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "city",
+        "instance": "mu\u0308nchen"
+      },
+      {
+        "op": "key.new",
+        "ref": "k1",
+        "name": "k",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.new",
+        "ref": "k2",
+        "name": "k",
+        "tags": [
+          "b"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k1",
+        "expect": "fk2:k_:tcity_m\u00fcnchen ~_:v1:tepoch_global_:v1"
+      },
+      {
+        "op": "key.raw",
+        "key": "k2",
+        "expect": "fk2:k_:tcity_mu\u0308nchen_:v1:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "prefix-encoded-empty-instance",
+    "level": "core",
+    "profile": "fk2",
+    "description": "4.4/7: the prefix is encoded and appended directly to the encoded instance; an empty instance is allowed.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "t",
+        "instance": "i",
+        "prefix": "p_q",
+        "expect": {
+          "rendered": "t_i_p%5Fq"
+        }
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "t",
+        "instance": "",
+        "expect": {
+          "rendered": "t__"
+        }
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:tepoch_global_:v1:tt__:v1:tt_i_p%5Fq:v1"
+      }
+    ]
+  },
+  {
+    "name": "empty-group-and-no-tags",
+    "level": "core",
+    "profile": "fk2",
+    "description": "8.3: a key with no tags is valid; the group id may be empty.",
+    "steps": [
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "bare",
+        "tags": []
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:bare_:tepoch_global_:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k",
+        "expect": "560fbf7e3a936953720ed82f01edcac1"
+      },
+      {
+        "op": "key.new",
+        "ref": "g",
+        "name": "bare",
+        "tags": [],
+        "group": "us"
+      },
+      {
+        "op": "key.raw",
+        "key": "g",
+        "expect": "fk2:bare_us:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "empty-names-rejected",
+    "level": "core",
+    "profile": "fk2",
+    "description": "4.2/2: key name and tag name MUST be non-empty.",
+    "steps": [
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "",
+        "tags": []
+      },
+      {
+        "op": "key.raw",
+        "expect_error": "invalid_input",
+        "key": "k"
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "t",
+        "name": "",
+        "instance": "x"
+      }
+    ]
+  }
+]

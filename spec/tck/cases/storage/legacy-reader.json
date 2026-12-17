@@ -1,0 +1,316 @@
+[
+  {
+    "name": "legacy-values-overwritten-with-fresh-seed",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.5: a stored value that is not a canonical int64 is treated as absent, overwritten by a plain set, and read back.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i0_",
+        "value": "1748000000000.2002"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t0",
+        "name": "t",
+        "instance": "i0"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t0",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i0_",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i1_",
+        "value": "1748000000000.0"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t1",
+        "name": "t",
+        "instance": "i1"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t1",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i1_",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i2_",
+        "value": "007"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t2",
+        "name": "t",
+        "instance": "i2"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t2",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i2_",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i3_",
+        "value": ""
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t3",
+        "name": "t",
+        "instance": "i3"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t3",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i3_",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i4_",
+        "value": "9223372036854775808"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t4",
+        "name": "t",
+        "instance": "i4"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t4",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i4_",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i5_",
+        "value": "1e5"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t5",
+        "name": "t",
+        "instance": "i5"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t5",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i5_",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i6_",
+        "value": "+5"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t6",
+        "name": "t",
+        "instance": "i6"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t6",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i6_",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_i7_",
+        "value": "abc"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "t7",
+        "name": "t",
+        "instance": "i7"
+      },
+      {
+        "op": "tag.version",
+        "tag": "t7",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:t_i7_",
+        "expect": "302400000000"
+      }
+    ]
+  },
+  {
+    "name": "valid-versions-are-kept",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.5: canonical int64 values (including negative, zero and max) are used as stored.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_a_",
+        "value": "0"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_b_",
+        "value": "-7"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:t_c_",
+        "value": "9223372036854775807"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "t",
+        "instance": "a"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "t",
+        "instance": "b"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "c",
+        "name": "t",
+        "instance": "c"
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "0"
+      },
+      {
+        "op": "tag.version",
+        "tag": "b",
+        "expect": "-7"
+      },
+      {
+        "op": "tag.version",
+        "tag": "c",
+        "expect": "9223372036854775807"
+      }
+    ]
+  },
+  {
+    "name": "increment-on-legacy-value",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.4: increment on a legacy float re-seeds, then increments.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:user_42_",
+        "value": "1748000000000.2002"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000001"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "302400000001"
+      }
+    ]
+  },
+  {
+    "name": "key-resolution-repairs-legacy-values",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.5/13.6: a legacy value met in a bulk fetch is resolved individually and overwritten.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "store.raw_set",
+        "key": "fk2:v:user_42_",
+        "value": "1748000000000.2002"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "u"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:tepoch_global_:v1:tuser_42_:v302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "302400000000"
+      }
+    ]
+  }
+]
