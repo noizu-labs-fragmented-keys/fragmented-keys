@@ -1,0 +1,245 @@
+[
+  {
+    "name": "constant-default-version-one",
+    "level": "core",
+    "profile": "fk2",
+    "description": "4.6: a constant tag without a version has version 1.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1_:v1:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "version-rendering-int64-edges",
+    "level": "core",
+    "profile": "fk2",
+    "description": "5.2: base-10 ASCII; no sign when non-negative; no '.0'; negative with '-'; full int64 range.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "i",
+        "version": 0
+      },
+      {
+        "op": "tag.constant",
+        "ref": "b",
+        "name": "b",
+        "instance": "i",
+        "version": 42
+      },
+      {
+        "op": "tag.constant",
+        "ref": "c",
+        "name": "c",
+        "instance": "i",
+        "version": 9223372036854775807
+      },
+      {
+        "op": "tag.constant",
+        "ref": "d",
+        "name": "d",
+        "instance": "i",
+        "version": -5
+      },
+      {
+        "op": "tag.constant",
+        "ref": "e",
+        "name": "e",
+        "instance": "i",
+        "version": -9223372036854775808
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_i_:v0:tb_i_:v42:tc_i_:v9223372036854775807:td_i_:v-5:te_i_:v-9223372036854775808:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "version-given-as-string",
+    "level": "core",
+    "profile": "fk2",
+    "description": "PROTOCOL 1: a canonical base-10 string is an accepted version spelling.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "i",
+        "version": "123"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_i_:v123:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "invalid-versions-rejected",
+    "level": "core",
+    "profile": "fk2",
+    "description": "5.2/13.5: non-canonical text, floats and out-of-range values are not versions.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": "1.0"
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": "007"
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": "+5"
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": "-0"
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": ""
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": "9223372036854775808"
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": 9223372036854775808
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": -9223372036854775809
+      },
+      {
+        "op": "tag.constant",
+        "expect_error": "invalid_input",
+        "ref": "x",
+        "name": "a",
+        "instance": "i",
+        "version": 1.5
+      }
+    ]
+  },
+  {
+    "name": "constant-tags-immutable",
+    "level": "core",
+    "profile": "fk2",
+    "description": "4.6: increment and reset on a constant tag succeed and change nothing.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "i",
+        "version": 7
+      },
+      {
+        "op": "tag.increment",
+        "tag": "a",
+        "expect": "7"
+      },
+      {
+        "op": "tag.reset",
+        "tag": "a",
+        "expect": "7"
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "7"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_i_:v7:tepoch_global_:v1"
+      }
+    ]
+  }
+]

@@ -1,0 +1,432 @@
+[
+  {
+    "name": "default-version-ttl-is-21-days",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.8: with no configuration the default version TTL is 21 days, applied when the version is seeded.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 1814400000
+      }
+    ]
+  },
+  {
+    "name": "configured-default-and-none",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.8: version_ttl_default is configurable, and 'none' means no TTL.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "config.set",
+        "version_ttl_default": 100
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "t",
+        "instance": "a"
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:t_a_",
+        "expect": 100000
+      },
+      {
+        "op": "config.set",
+        "version_ttl_default": "none"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "t",
+        "instance": "b"
+      },
+      {
+        "op": "tag.version",
+        "tag": "b",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:t_b_",
+        "expect": null
+      }
+    ]
+  },
+  {
+    "name": "per-kind-table",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.8: lookup order is the per-kind entry (kind = raw tag name), then the default; an entry may be 'none'.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "zebra": "none",
+          "user.mustache": 1440,
+          "a_b": 10
+        }
+      },
+      {
+        "op": "tag.standard",
+        "ref": "z",
+        "name": "zebra",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "m",
+        "name": "user.mustache",
+        "instance": "7"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "x",
+        "name": "a_b",
+        "instance": "c"
+      },
+      {
+        "op": "tag.version",
+        "tag": "z",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "m",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "x",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:zebra_1_",
+        "expect": null
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user.mustache_7_",
+        "expect": 1440000
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_1_",
+        "expect": 1814400000
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:a%5Fb_c_",
+        "expect": 10000
+      }
+    ]
+  },
+  {
+    "name": "increment-applies-ttl-and-override",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.4/13.8: increment applies the policy TTL again (refresh); an explicit ttl on the increment overrides it for that write; 'none' removes the TTL.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "user": 600
+        }
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 600000
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:01:40Z"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 500000
+      },
+      {
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000001"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 600000
+      },
+      {
+        "op": "tag.increment",
+        "tag": "u",
+        "ttl": 30,
+        "expect": "302400000002"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 30000
+      },
+      {
+        "op": "tag.increment",
+        "tag": "u",
+        "ttl": "none",
+        "expect": "302400000003"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": null
+      },
+      {
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000004"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 600000
+      }
+    ]
+  },
+  {
+    "name": "reads-do-not-extend-ttl",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.8: resolving a version (single or bulk) never refreshes its TTL.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "user": 600
+        }
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "u"
+        ]
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:01:40Z"
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:tepoch_global_:v1:tuser_42_:v302400000000"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 500000
+      }
+    ]
+  },
+  {
+    "name": "reset-ttl-override",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.7/13.8: reset applies the policy TTL, or an explicit override.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "user": 600
+        }
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.reset",
+        "tag": "u",
+        "expect": "302400000001"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 600000
+      },
+      {
+        "op": "tag.reset",
+        "tag": "u",
+        "ttl": 45,
+        "expect": "302400000002"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": 45000
+      }
+    ]
+  },
+  {
+    "name": "expiry-reseed-is-larger-per-kind",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "5.5/13.8: expiry is normal; the re-seed after it exceeds every earlier version while fewer than 10 bumps per ms happened.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "hot": 3600
+        }
+      },
+      {
+        "op": "tag.standard",
+        "ref": "h",
+        "name": "hot",
+        "instance": "1"
+      },
+      {
+        "op": "tag.version",
+        "tag": "h",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.increment_parallel",
+        "tag": "h",
+        "workers": 4,
+        "times": 25
+      },
+      {
+        "op": "tag.version",
+        "tag": "h",
+        "expect": "302400000100"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T01:00:01Z"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:hot_1_",
+        "expect": null
+      },
+      {
+        "op": "tag.version",
+        "tag": "h",
+        "expect": "302436010000"
+      }
+    ]
+  }
+]

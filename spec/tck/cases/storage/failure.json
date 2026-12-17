@@ -1,0 +1,185 @@
+[
+  {
+    "name": "backend-down-fails-resolution",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "14.1/14.3: with the handler down, resolution, version reads, increment and reset fail with backend_unavailable; nothing changes.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "u"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:tepoch_global_:v1:tuser_42_:v302400000000"
+      },
+      {
+        "op": "store.fault",
+        "down": true
+      },
+      {
+        "op": "key.raw",
+        "expect_error": "backend_unavailable",
+        "key": "k"
+      },
+      {
+        "op": "key.digest",
+        "expect_error": "backend_unavailable",
+        "key": "k"
+      },
+      {
+        "op": "tag.version",
+        "expect_error": "backend_unavailable",
+        "tag": "u"
+      },
+      {
+        "op": "tag.increment",
+        "expect_error": "backend_unavailable",
+        "tag": "u"
+      },
+      {
+        "op": "tag.reset",
+        "expect_error": "backend_unavailable",
+        "tag": "u"
+      },
+      {
+        "op": "store.fault",
+        "down": false
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:tepoch_global_:v1:tuser_42_:v302400000000"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "302400000000"
+      }
+    ]
+  },
+  {
+    "name": "partial-resolution-never-yields-a-key",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "14.1: if one handler group is down no digest is produced from the other group's versions.",
+    "steps": [
+      {
+        "op": "store.use",
+        "kind": "memory",
+        "name": "h2"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "b",
+        "instance": "2",
+        "handler": "h2"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1_:v302400000000:tb_2_:v302400000000:tepoch_global_:v1"
+      },
+      {
+        "op": "store.fault",
+        "handler": "h2",
+        "down": true
+      },
+      {
+        "op": "key.raw",
+        "expect_error": "backend_unavailable",
+        "key": "k"
+      },
+      {
+        "op": "key.digest",
+        "expect_error": "backend_unavailable",
+        "key": "k"
+      },
+      {
+        "op": "store.fault",
+        "handler": "h2",
+        "down": false
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1_:v302400000000:tb_2_:v302400000000:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
+    "name": "constant-keys-survive-outage",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "4.6/14: a key of constants needs no handler.",
+    "steps": [
+      {
+        "op": "tag.constant",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a"
+        ]
+      },
+      {
+        "op": "store.fault",
+        "down": true
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1_:v1:tepoch_global_:v1"
+      }
+    ]
+  }
+]
