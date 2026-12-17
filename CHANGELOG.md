@@ -1,4 +1,5 @@
 # Changelog
 
 ## 2026-12-18
-- spec: FK-SPEC 2.0 draft (`spec/fk-spec-2.md`, profile FK/2), TCK driver protocol, ~85 language-neutral cases (core/storage/metadata/legacy-fk1), Go runner (`spec/tck/runner`) and reference driver (`spec/tck/refdriver`); FK/1 frozen as Appendix B. Branch `feature/fk-spec-2`, no PR yet.
+- spec: FK-SPEC 2.0 draft (`spec/fk-spec-2.md`, profile FK/2), TCK shim protocol, language-neutral cases (core/storage/metadata/legacy-fk1, plus Redis-only cases), Go runner (`spec/tck/runner`) and reference conformance shim (`spec/tck/refshim`); FK/1 frozen as Appendix B. PR #2 (`feature/fk-spec-2`).
+- spec: owner-review amendments (draft.2): `_` always separates instance and prefix; implicit epoch tag on every key; version-key TTL policy (21-day default, per-kind table, on-increment override); "driver" renamed "conformance shim"; Redis-backed cases with a stdlib RESP client in the shim.

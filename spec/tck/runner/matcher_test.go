@@ -45,6 +45,11 @@ func TestMatch(t *testing.T) {
 		{"regex unanchored", `{"$regex":"bc"}`, `"abcd"`, true},
 		{"regex non-string", `{"$regex":"1"}`, `1`, false},
 		{"regex in array", `[{"$regex":"^a"},"b"]`, `["ab","b"]`, true},
+		{"range inside", `{"$range":[10,20]}`, `15`, true},
+		{"range edge", `{"$range":[10,20]}`, `20`, true},
+		{"range outside", `{"$range":[10,20]}`, `21`, false},
+		{"range non-number", `{"$range":[10,20]}`, `"15"`, false},
+		{"range null", `{"$range":[10,20]}`, `null`, false},
 		{"object type mismatch", `{"a":1}`, `[1]`, false},
 	}
 	for _, c := range cases {

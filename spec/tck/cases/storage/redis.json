@@ -1,0 +1,395 @@
+[
+  {
+    "name": "redis-seed-converges-across-refs",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.3/15.3: two tag refs for the same tag converge on the one value that won SET NX.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.seed",
+        "tag": "a",
+        "plant": "555",
+        "expect": "555"
+      },
+      {
+        "op": "tag.seed",
+        "tag": "b",
+        "expect": "555"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2027-01-01T00:00:00Z"
+      },
+      {
+        "op": "tag.seed",
+        "tag": "b",
+        "expect": "555"
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "555"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "555"
+      }
+    ],
+    "requires": [
+      "redis"
+    ]
+  },
+  {
+    "name": "redis-atomic-increment",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "15.1: 8 workers x 50 increments against Redis give exactly seed + 400.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.increment_parallel",
+        "tag": "u",
+        "workers": 8,
+        "times": 50
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000400"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "302400000400"
+      }
+    ],
+    "requires": [
+      "redis"
+    ]
+  },
+  {
+    "name": "redis-bulk-get-one-group",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.6: three standard tags of one handler group resolve with one get_multi (MGET).",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "a",
+        "name": "a",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "b",
+        "name": "b",
+        "instance": "2"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "c",
+        "name": "c",
+        "instance": "3"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "k",
+        "tags": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      {
+        "op": "tag.version",
+        "tag": "a",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "b",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "c",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.stats_reset"
+      },
+      {
+        "op": "key.raw",
+        "key": "k",
+        "expect": "fk2:k_:ta_1_:v302400000000:tb_2_:v302400000000:tc_3_:v302400000000:tepoch_global_:v1"
+      },
+      {
+        "op": "store.stats",
+        "expect": {
+          "get": 0,
+          "set": 0,
+          "set_nx": 0,
+          "incr": 0,
+          "get_multi": 1,
+          "set_multi": 0
+        }
+      }
+    ],
+    "requires": [
+      "redis"
+    ]
+  },
+  {
+    "name": "redis-sidecar-roundtrip",
+    "level": "metadata",
+    "profile": "fk2",
+    "description": "16: value and sidecar round-trip through Redis with the value's TTL on both.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "tag.constant",
+        "ref": "kt",
+        "name": "v1",
+        "instance": "1"
+      },
+      {
+        "op": "key.new",
+        "ref": "k",
+        "name": "v1",
+        "tags": [
+          "kt"
+        ]
+      },
+      {
+        "op": "meta.put",
+        "key": "k",
+        "value": "payload",
+        "ttl_s": 60,
+        "origin_request_id": "req-1",
+        "expect": {
+          "digest": "3345d1a5a517af92cafff501bf70e745"
+        }
+      },
+      {
+        "op": "store.raw_get",
+        "key": "3345d1a5a517af92cafff501bf70e745:meta",
+        "expect": "{\"stored_at\":\"2026-12-17T00:00:00Z\",\"origin_request_id\":\"req-1\",\"ttl_s\":60}"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "3345d1a5a517af92cafff501bf70e745",
+        "expect": {
+          "$range": [
+            50000,
+            60000
+          ]
+        }
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "3345d1a5a517af92cafff501bf70e745:meta",
+        "expect": {
+          "$range": [
+            50000,
+            60000
+          ]
+        }
+      },
+      {
+        "op": "meta.get",
+        "keys": [
+          "k"
+        ],
+        "expect": [
+          {
+            "value": "payload",
+            "meta": {
+              "stored_at": "2026-12-17T00:00:00Z",
+              "origin_request_id": "req-1",
+              "ttl_s": 60
+            }
+          }
+        ]
+      }
+    ],
+    "requires": [
+      "redis"
+    ]
+  },
+  {
+    "name": "redis-version-key-ttl",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.8: version-key TTLs follow the policy on a real server (PTTL), refreshed by increment.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "zebra": "none",
+          "short": 1440
+        }
+      },
+      {
+        "op": "tag.standard",
+        "ref": "u",
+        "name": "user",
+        "instance": "42"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "z",
+        "name": "zebra",
+        "instance": "1"
+      },
+      {
+        "op": "tag.standard",
+        "ref": "s",
+        "name": "short",
+        "instance": "1"
+      },
+      {
+        "op": "tag.version",
+        "tag": "u",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "z",
+        "expect": "302400000000"
+      },
+      {
+        "op": "tag.version",
+        "tag": "s",
+        "expect": "302400000000"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:user_42_",
+        "expect": {
+          "$range": [
+            1814000000,
+            1814400000
+          ]
+        }
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:zebra_1_",
+        "expect": null
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:short_1_",
+        "expect": {
+          "$range": [
+            1430000,
+            1440000
+          ]
+        }
+      },
+      {
+        "op": "tag.increment",
+        "tag": "s",
+        "ttl": 7200,
+        "expect": "302400000001"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "fk2:v:short_1_",
+        "expect": {
+          "$range": [
+            7190000,
+            7200000
+          ]
+        }
+      }
+    ],
+    "requires": [
+      "redis"
+    ]
+  },
+  {
+    "name": "redis-incr-semantics",
+    "level": "storage",
+    "profile": "fk2",
+    "description": "13.1: INCR on a missing key gives 1; non-canonical or non-integer values fail with not_integer.",
+    "steps": [
+      {
+        "op": "store.incr",
+        "key": "n",
+        "expect": "1"
+      },
+      {
+        "op": "store.set",
+        "key": "a",
+        "value": "abc"
+      },
+      {
+        "op": "store.incr",
+        "expect_error": "not_integer",
+        "key": "a"
+      },
+      {
+        "op": "store.set",
+        "key": "b",
+        "value": "007"
+      },
+      {
+        "op": "store.incr",
+        "expect_error": "not_integer",
+        "key": "b"
+      },
+      {
+        "op": "store.set",
+        "key": "d",
+        "value": "9223372036854775807"
+      },
+      {
+        "op": "store.incr",
+        "expect_error": "not_integer",
+        "key": "d"
+      }
+    ],
+    "requires": [
+      "redis"
+    ]
+  }
+]

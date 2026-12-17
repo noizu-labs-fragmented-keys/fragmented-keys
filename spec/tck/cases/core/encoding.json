@@ -11,7 +11,7 @@
         "name": "a_b",
         "instance": "c",
         "expect": {
-          "rendered": "a%5Fb_c"
+          "rendered": "a%5Fb_c_"
         }
       },
       {
@@ -20,7 +20,7 @@
         "name": "a",
         "instance": "b_c",
         "expect": {
-          "rendered": "a_b%5Fc"
+          "rendered": "a_b%5Fc_"
         }
       },
       {
@@ -42,12 +42,12 @@
       {
         "op": "key.raw",
         "key": "kx",
-        "expect": "fk2:k_:ta%5Fb_c:v1"
+        "expect": "fk2:k_:ta%5Fb_c_:v1:tepoch_global_:v1"
       },
       {
         "op": "key.raw",
         "key": "ky",
-        "expect": "fk2:k_:ta_b%5Fc:v1"
+        "expect": "fk2:k_:ta_b%5Fc_:v1:tepoch_global_:v1"
       }
     ]
   },
@@ -63,7 +63,7 @@
         "name": "t",
         "instance": "x:y",
         "expect": {
-          "rendered": "t_x%3Ay"
+          "rendered": "t_x%3Ay_"
         }
       },
       {
@@ -72,7 +72,7 @@
         "name": "t",
         "instance": "50%",
         "expect": {
-          "rendered": "t_50%25"
+          "rendered": "t_50%25_"
         }
       },
       {
@@ -81,7 +81,7 @@
         "name": "t",
         "instance": "%5F",
         "expect": {
-          "rendered": "t_%255F"
+          "rendered": "t_%255F_"
         }
       },
       {
@@ -90,7 +90,7 @@
         "name": "t",
         "instance": "_",
         "expect": {
-          "rendered": "t_%5F"
+          "rendered": "t_%5F_"
         }
       },
       {
@@ -99,7 +99,7 @@
         "name": "t",
         "instance": ":t:v1",
         "expect": {
-          "rendered": "t_%3At%3Av1"
+          "rendered": "t_%3At%3Av1_"
         }
       },
       {
@@ -113,7 +113,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tt_x%3Ay:v1"
+        "expect": "fk2:k_:tepoch_global_:v1:tt_x%3Ay_:v1"
       }
     ]
   },
@@ -133,7 +133,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:a%5Fb%3Ac%25_g%5Fh"
+        "expect": "fk2:a%5Fb%3Ac%25_g%5Fh:tepoch_global_:v1"
       }
     ]
   },
@@ -174,12 +174,12 @@
       {
         "op": "key.raw",
         "key": "k1",
-        "expect": "fk2:k_:tcity_m\u00fcnchen ~:v1"
+        "expect": "fk2:k_:tcity_m\u00fcnchen ~_:v1:tepoch_global_:v1"
       },
       {
         "op": "key.raw",
         "key": "k2",
-        "expect": "fk2:k_:tcity_mu\u0308nchen:v1"
+        "expect": "fk2:k_:tcity_mu\u0308nchen_:v1:tepoch_global_:v1"
       }
     ]
   },
@@ -196,7 +196,7 @@
         "instance": "i",
         "prefix": "p_q",
         "expect": {
-          "rendered": "t_ip%5Fq"
+          "rendered": "t_i_p%5Fq"
         }
       },
       {
@@ -205,7 +205,7 @@
         "name": "t",
         "instance": "",
         "expect": {
-          "rendered": "t_"
+          "rendered": "t__"
         }
       },
       {
@@ -220,7 +220,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tt_:v1:tt_ip%5Fq:v1"
+        "expect": "fk2:k_:tepoch_global_:v1:tt__:v1:tt_i_p%5Fq:v1"
       }
     ]
   },
@@ -239,12 +239,12 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:bare_"
+        "expect": "fk2:bare_:tepoch_global_:v1"
       },
       {
         "op": "key.digest",
         "key": "k",
-        "expect": "2b26c12202d7fe52d103f003822bb091"
+        "expect": "560fbf7e3a936953720ed82f01edcac1"
       },
       {
         "op": "key.new",
@@ -256,7 +256,7 @@
       {
         "op": "key.raw",
         "key": "g",
-        "expect": "fk2:bare_us"
+        "expect": "fk2:bare_us:tepoch_global_:v1"
       }
     ]
   },

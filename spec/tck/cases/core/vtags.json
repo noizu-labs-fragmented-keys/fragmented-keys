@@ -42,11 +42,13 @@
           "vtags": [
             "a_b:c:d@v1",
             "env:prod@v1",
+            "epoch:global@v1",
             "user:42@v17"
           ],
           "surrogate_keys": [
             "a_b:c:d",
             "env:prod",
+            "epoch:global",
             "user:42"
           ]
         }

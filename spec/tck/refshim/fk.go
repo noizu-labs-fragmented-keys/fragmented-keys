@@ -47,14 +47,13 @@ type tag struct {
 	instance string
 	prefix   string
 	handler  string
-	ttl      *int64
 	version  int64  // constants (FK/2)
 	text     string // FK/1 version_text
 	hasText  bool
 }
 
 // rendered implements 4.4.
-func (t *tag) rendered() string { return enc(t.name) + "_" + enc(t.instance) + enc(t.prefix) }
+func (t *tag) rendered() string { return enc(t.name) + "_" + enc(t.instance) + "_" + enc(t.prefix) }
 
 // versionKey implements 13.2.
 func (t *tag) versionKey() string { return "fk2:v:" + t.rendered() }
@@ -105,9 +104,11 @@ func (s *server) seedAndRead(t *tag, plant *string) (int64, error) {
 		return 0, err
 	}
 	if plant != nil { // tag.seed: a concurrent seeder wins the race
-		h.rawSet(t.versionKey(), *plant)
+		if err := h.be.rawSet(t.versionKey(), *plant); err != nil {
+			return 0, err
+		}
 	}
-	if _, err := h.SetNX(t.versionKey(), strconv.FormatInt(seed(s.now()), 10), t.ttl); err != nil {
+	if _, err := h.SetNX(t.versionKey(), strconv.FormatInt(seed(s.now()), 10), s.ttlFor(t)); err != nil {
 		return 0, err
 	}
 	raw, ok, err := h.Get(t.versionKey())
@@ -124,8 +125,8 @@ func (s *server) seedAndRead(t *tag, plant *string) (int64, error) {
 }
 
 // legacyOverwrite is 13.5: plain set of a fresh seed, then read back.
-func (s *server) legacyOverwrite(t *tag, h *memStore) (int64, error) {
-	if err := h.Set(t.versionKey(), strconv.FormatInt(seed(s.now()), 10), t.ttl); err != nil {
+func (s *server) legacyOverwrite(t *tag, h *handler) (int64, error) {
+	if err := h.Set(t.versionKey(), strconv.FormatInt(seed(s.now()), 10), s.ttlFor(t)); err != nil {
 		return 0, err
 	}
 	raw, _, err := h.Get(t.versionKey())
@@ -162,7 +163,7 @@ func (s *server) resolveOne(t *tag) (int64, error) {
 }
 
 // increment is 13.4.
-func (s *server) increment(t *tag) (int64, error) {
+func (s *server) increment(t *tag, ov *ttl) (int64, error) {
 	if t.constant {
 		return t.version, nil
 	}
@@ -170,11 +171,15 @@ func (s *server) increment(t *tag) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if _, err := h.SetNX(t.versionKey(), strconv.FormatInt(seed(s.now()), 10), t.ttl); err != nil {
+	eff := s.ttlFor(t) // 13.8: applied on seed and on increment
+	if ov != nil {
+		eff = *ov
+	}
+	if _, err := h.SetNX(t.versionKey(), strconv.FormatInt(seed(s.now()), 10), eff); err != nil {
 		return 0, err
 	}
 	for attempt := 0; ; attempt++ {
-		v, err := h.Incr(t.versionKey())
+		v, err := h.Incr(t.versionKey(), eff)
 		if err == nil {
 			return v, nil
 		}
@@ -195,7 +200,7 @@ func (s *server) increment(t *tag) (int64, error) {
 }
 
 // reset is 13.7.
-func (s *server) resetTag(t *tag) (int64, error) {
+func (s *server) resetTag(t *tag, ov *ttl) (int64, error) {
 	if t.constant {
 		return t.version, nil
 	}
@@ -203,15 +208,19 @@ func (s *server) resetTag(t *tag) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	eff := s.ttlFor(t)
+	if ov != nil {
+		eff = *ov
+	}
 	if sd := seed(s.now()); sd > v {
 		h, _ := s.handlerFor(t)
-		if err := h.Set(t.versionKey(), strconv.FormatInt(sd, 10), t.ttl); err != nil {
+		if err := h.Set(t.versionKey(), strconv.FormatInt(sd, 10), eff); err != nil {
 			return 0, err
 		}
 		return sd, nil
 	}
 	h, _ := s.handlerFor(t)
-	return h.Incr(t.versionKey())
+	return h.Incr(t.versionKey(), eff)
 }
 
 type resolved struct {
@@ -322,4 +331,13 @@ func jsonStr(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
+}
+
+// ttlFor implements the lookup order of 13.8: per-kind entry (kind = raw tag
+// name), then the default. The table is in-process and static.
+func (s *server) ttlFor(t *tag) ttl {
+	if e, ok := s.ttlKinds[t.name]; ok {
+		return e
+	}
+	return s.ttlDefault
 }

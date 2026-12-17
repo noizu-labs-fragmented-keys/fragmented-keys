@@ -30,12 +30,12 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:profile_:tenv_prod:v1:tuser_42:v302400000000"
+        "expect": "fk2:profile_:tenv_prod_:v1:tepoch_global_:v1:tuser_42_:v302400000000"
       },
       {
         "op": "key.digest",
         "key": "k",
-        "expect": "a9d145d7d7bb65dceacf46a44aeaca73"
+        "expect": "25538f7461ea5b51602de97ce5d219ca"
       }
     ]
   },
@@ -63,12 +63,12 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:org%5Flist_us:ta_1:v1"
+        "expect": "fk2:org%5Flist_us:ta_1_:v1:tepoch_global_:v1"
       },
       {
         "op": "key.digest",
         "key": "k",
-        "expect": "695eccc7c9904e174565515b6bcfec5e"
+        "expect": "f413f142ca5091910a027d01082f10db"
       }
     ]
   },
@@ -102,7 +102,7 @@
       {
         "op": "key.digest",
         "key": "k",
-        "expect": "9a41c6686914c8eecd283c1887a7f90c"
+        "expect": "58bc4c3bdaca92f6f38d416ee8e3a766"
       },
       {
         "op": "key.raw",

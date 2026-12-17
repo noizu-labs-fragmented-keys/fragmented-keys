@@ -77,6 +77,53 @@
     ]
   },
   {
+    "name": "handler-incr-ttl-argument",
+    "level": "storage",
+    "profile": "fk2",
+    "requires": [
+      "memory"
+    ],
+    "description": "13.1: incr with ttl_s sets the TTL, 'none' removes it, absent leaves it unchanged.",
+    "steps": [
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:00Z"
+      },
+      {
+        "op": "store.incr",
+        "key": "c",
+        "ttl_s": 10,
+        "expect": "1"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "c",
+        "expect": 10000
+      },
+      {
+        "op": "store.incr",
+        "key": "c",
+        "expect": "2"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "c",
+        "expect": 10000
+      },
+      {
+        "op": "store.incr",
+        "key": "c",
+        "ttl_s": "none",
+        "expect": "3"
+      },
+      {
+        "op": "store.raw_ttl",
+        "key": "c",
+        "expect": null
+      }
+    ]
+  },
+  {
     "name": "handler-incr-rejects-non-integers",
     "level": "storage",
     "profile": "fk2",
@@ -136,7 +183,7 @@
     "requires": [
       "memory"
     ],
-    "description": "13.1/13.8: ttl_s expires entries on the driver clock; incr leaves the TTL unchanged.",
+    "description": "13.1/13.8: ttl_s expires entries on the shim clock; incr leaves the TTL unchanged.",
     "steps": [
       {
         "op": "clock.set",

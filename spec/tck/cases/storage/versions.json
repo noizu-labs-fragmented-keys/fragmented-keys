@@ -100,7 +100,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": null
       },
       {
@@ -110,7 +110,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "302400000000"
       },
       {
@@ -148,7 +148,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:a%5Fb_c%3AdGNP",
+        "key": "fk2:v:a%5Fb_c%3Ad_GNP",
         "expect": "302400000000"
       }
     ]
@@ -191,7 +191,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "302400000002"
       }
     ]
@@ -224,7 +224,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "302400000001"
       }
     ]
@@ -258,7 +258,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "555"
       },
       {
@@ -320,7 +320,7 @@
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:user_43",
+        "key": "fk2:v:user_43_",
         "value": "400000000000"
       },
       {
@@ -361,7 +361,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:env_prod",
+        "key": "fk2:v:env_prod_",
         "expect": null
       },
       {
@@ -385,7 +385,7 @@
     "steps": [
       {
         "op": "store.raw_set",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "value": "9223372036854775807"
       },
       {
@@ -406,7 +406,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "9223372036854775807"
       }
     ]
@@ -418,8 +418,14 @@
     "requires": [
       "memory"
     ],
-    "description": "5.5/13.8: a version key lost to expiry is re-seeded from the clock, larger than before.",
+    "description": "5.5/13.8: a version key lost to expiry is re-seeded from the clock, larger than before (here: kind 'user' has a 60 s TTL).",
     "steps": [
+      {
+        "op": "config.set",
+        "version_ttl_kinds": {
+          "user": 60
+        }
+      },
       {
         "op": "clock.set",
         "iso": "2026-12-17T00:00:00Z"
@@ -428,8 +434,7 @@
         "op": "tag.standard",
         "ref": "u",
         "name": "user",
-        "instance": "42",
-        "ttl_s": 60
+        "instance": "42"
       },
       {
         "op": "tag.version",
@@ -442,12 +447,26 @@
         "expect": "302400000001"
       },
       {
+        "op": "tag.increment",
+        "tag": "u",
+        "expect": "302400000002"
+      },
+      {
+        "op": "clock.set",
+        "iso": "2026-12-17T00:00:59Z"
+      },
+      {
+        "op": "store.raw_get",
+        "key": "fk2:v:user_42_",
+        "expect": "302400000002"
+      },
+      {
         "op": "clock.set",
         "iso": "2026-12-17T00:01:01Z"
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": null
       },
       {

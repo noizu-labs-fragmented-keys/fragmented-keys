@@ -11,7 +11,7 @@
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i0",
+        "key": "fk2:v:t_i0_",
         "value": "1748000000000.2002"
       },
       {
@@ -27,12 +27,12 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i0",
+        "key": "fk2:v:t_i0_",
         "expect": "302400000000"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i1",
+        "key": "fk2:v:t_i1_",
         "value": "1748000000000.0"
       },
       {
@@ -48,12 +48,12 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i1",
+        "key": "fk2:v:t_i1_",
         "expect": "302400000000"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i2",
+        "key": "fk2:v:t_i2_",
         "value": "007"
       },
       {
@@ -69,12 +69,12 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i2",
+        "key": "fk2:v:t_i2_",
         "expect": "302400000000"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i3",
+        "key": "fk2:v:t_i3_",
         "value": ""
       },
       {
@@ -90,12 +90,12 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i3",
+        "key": "fk2:v:t_i3_",
         "expect": "302400000000"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i4",
+        "key": "fk2:v:t_i4_",
         "value": "9223372036854775808"
       },
       {
@@ -111,12 +111,12 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i4",
+        "key": "fk2:v:t_i4_",
         "expect": "302400000000"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i5",
+        "key": "fk2:v:t_i5_",
         "value": "1e5"
       },
       {
@@ -132,12 +132,12 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i5",
+        "key": "fk2:v:t_i5_",
         "expect": "302400000000"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i6",
+        "key": "fk2:v:t_i6_",
         "value": "+5"
       },
       {
@@ -153,12 +153,12 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i6",
+        "key": "fk2:v:t_i6_",
         "expect": "302400000000"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_i7",
+        "key": "fk2:v:t_i7_",
         "value": "abc"
       },
       {
@@ -174,7 +174,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:t_i7",
+        "key": "fk2:v:t_i7_",
         "expect": "302400000000"
       }
     ]
@@ -191,17 +191,17 @@
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_a",
+        "key": "fk2:v:t_a_",
         "value": "0"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_b",
+        "key": "fk2:v:t_b_",
         "value": "-7"
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:t_c",
+        "key": "fk2:v:t_c_",
         "value": "9223372036854775807"
       },
       {
@@ -251,7 +251,7 @@
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "value": "1748000000000.2002"
       },
       {
@@ -267,7 +267,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "302400000001"
       }
     ]
@@ -284,7 +284,7 @@
       },
       {
         "op": "store.raw_set",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "value": "1748000000000.2002"
       },
       {
@@ -304,11 +304,11 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tuser_42:v302400000000"
+        "expect": "fk2:k_:tepoch_global_:v1:tuser_42_:v302400000000"
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "302400000000"
       }
     ]

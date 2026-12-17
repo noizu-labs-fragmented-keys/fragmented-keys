@@ -58,17 +58,17 @@
       {
         "op": "key.raw",
         "key": "k1",
-        "expect": "fk2:k_:tcity_chi:v3:tenv_prod:v1:tuser_42:v7"
+        "expect": "fk2:k_:tcity_chi_:v3:tenv_prod_:v1:tepoch_global_:v1:tuser_42_:v7"
       },
       {
         "op": "key.raw",
         "key": "k2",
-        "expect": "fk2:k_:tcity_chi:v3:tenv_prod:v1:tuser_42:v7"
+        "expect": "fk2:k_:tcity_chi_:v3:tenv_prod_:v1:tepoch_global_:v1:tuser_42_:v7"
       },
       {
         "op": "key.raw",
         "key": "k3",
-        "expect": "fk2:k_:tcity_chi:v3:tenv_prod:v1:tuser_42:v7"
+        "expect": "fk2:k_:tcity_chi_:v3:tenv_prod_:v1:tepoch_global_:v1:tuser_42_:v7"
       }
     ]
   },
@@ -105,7 +105,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_1:v2"
+        "expect": "fk2:k_:ta_1_:v2:tepoch_global_:v1"
       }
     ]
   },
@@ -195,7 +195,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_x:v1:ta0_x:v1"
+        "expect": "fk2:k_:ta_x_:v1:ta0_x_:v1:tepoch_global_:v1"
       }
     ]
   },
@@ -259,7 +259,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tt_iA:v1:tt_iB:v1:tu_:v1:tu_0:v1:tuser_10:v1:tuser_2:v1"
+        "expect": "fk2:k_:tepoch_global_:v1:tt_i_A:v1:tt_i_B:v1:tu__:v1:tu_0_:v1:tuser_10_:v1:tuser_2_:v1"
       }
     ]
   },
@@ -293,7 +293,7 @@
       {
         "op": "key.raw",
         "key": "k1",
-        "expect": "fk2:k_:ta&_x:v1:ta%5F_x:v1"
+        "expect": "fk2:k_:ta&_x_:v1:ta%5F_x_:v1:tepoch_global_:v1"
       },
       {
         "op": "tag.constant",
@@ -319,7 +319,7 @@
       {
         "op": "key.raw",
         "key": "k2",
-        "expect": "fk2:k_:t\uff61_x:v1:t\ud83d\ude00_x:v1"
+        "expect": "fk2:k_:tepoch_global_:v1:t\uff61_x_:v1:t\ud83d\ude00_x_:v1"
       }
     ]
   },
@@ -358,7 +358,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tenv_prod:v1:tepoch_global:v1:tuser_42:v1"
+        "expect": "fk2:k_:tenv_prod_:v1:tepoch_global_:v1:tuser_42_:v1"
       }
     ]
   }

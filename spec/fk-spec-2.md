@@ -2,11 +2,11 @@
 
 ```
 Status:        Draft (normative once merged to main)
-Spec version:  2.0.0-draft.1
+Spec version:  2.0.0-draft.2
 Date:          2026-12-18
 Supersedes:    spec/ALGORITHM.md and spec/CONFORMANCE.md as the normative
                text. FK/1 is retained, frozen, as Appendix B.
-Conformance:   spec/tck/ (language-neutral test suite, driver protocol, runner)
+Conformance:   spec/tck/ (language-neutral test suite, shim protocol, runner)
 ```
 
 ## Abstract
@@ -61,7 +61,7 @@ that reaches the hashed string.
 3. Nothing in the hashed string depends on a language's float formatting,
    map iteration order, locale or argument order.
 4. Conformance is *demonstrated*, by running a shared case suite against a
-   driver, never asserted.
+   shim, never asserted.
 
 ### 1.2 Non-goals
 
@@ -90,7 +90,8 @@ when, and only when, they appear in all capitals. Grammars use ABNF [RFC5234].
 | **group id** | Free text partitioning one key name; MAY be empty. |
 | **composite string** | The string hashed to form the digest (Section 8). |
 | **digest** | MD5 of the composite string, lowercase hex (Section 9). The cache key. |
-| **handler** | A storage backend driver (memory, Redis, ...) with the contract of 13.1. |
+| **handler** | A storage backend client (memory, Redis, ...) with the contract of 13.1. |
+| **shim** | A small test-only program wrapping one implementation so the language-neutral TCK runner can drive it. Not a database driver. |
 | **handler group** | The set of tags served by the same handler. Identified by the handler's group name. |
 | **key ring** | A named template that builds keys (Section 11). |
 | **epoch tag** | A constant tag used to bust everything (Section 12). |
@@ -137,20 +138,19 @@ change of the default MUST NOT rename an existing tag.
 4.4 **Rendered tag name.** The rendered tag name is
 
 ```
-rendered(tag) = enc(name) "_" enc(instance) enc(prefix)
+rendered(tag) = enc(name) "_" enc(instance) "_" enc(prefix)
 ```
 
-where `enc` is the percent-encoding of Section 7. Exactly one `_` occurs in a
-rendered tag name, because `enc` removes every other `_`.
+where `enc` is the percent-encoding of Section 7. Both `_` separators are
+ALWAYS present, even when the instance or the prefix is empty
+(`user_42_`, `epoch_global_`, `t__`). Because `enc` removes every other `_`,
+a rendered tag name contains exactly two `_` and the three components can
+always be recovered: distinct triples `(name, instance, prefix)` render
+distinctly.
 
-4.5 **Known limitation (informative).** `instance` and `prefix` are
-concatenated with no separator, as pinned for FK/2. Two distinct triples that
-differ only in where the instance/prefix boundary falls (`("t","b","c")` and
-`("t","bc","")`) render identically. Consequences: they share one stored
-version counter (an extra invalidation, never a stale read), and, if both ever
-appear in one keyspace, a key naming them collides. Deployments therefore
-SHOULD use one prefix per keyspace. Fixing it needs a new profile, because the
-rendering is hashed.
+4.5 **Injectivity.** `enc` is injective (7.3) and the separators are fixed, so
+the map from `(name, instance, prefix)` to the rendered name is injective.
+Two tags share a stored version counter if and only if they are the same tag.
 
 4.6 **Constant tags.** A constant tag's version is given at construction as a
 base-10 integer; if omitted it is `1`. `increment` and `reset` on a constant
@@ -193,20 +193,33 @@ The result is signed: before the FK epoch it is negative. At present a seed has
 
 5.5 **Uniqueness argument and its limit.** The design goal is that a tag's
 version *never repeats*, because a repeated version would make a stale entry,
-cached under that value before, reachable again. Versions grow in two ways:
-a re-seed after loss of the version key (13.3), and `+1` per bump (13.4).
-Let a tag be seeded at time `t0` (ms) with value `S0 = 10(t0 - E)` and bumped
-`n` times; its maximum version is at most `S0 + n`. A later re-seed at `t1`
-gives `10(t1 - E)`, which exceeds every earlier version provided
-`10(t1 - t0) > n`. The guarantee therefore **fails only if**
+cached under that value before, reachable again. Version keys carry a TTL
+(13.8), so expiry followed by a re-seed is a *normal* event, not an
+exceptional one. Versions grow in two ways: a seed from the clock
+(13.3, and `reset` in 13.7) and `+1` per bump (13.4).
 
-* more than 10 bumps per millisecond (10,000 per second) are sustained since
-  the last seed, or
-* the clock of the seeding host moves backwards or stands behind the host that
-  produced an earlier seed (see 18.4).
+Let a tag be seeded at clock reading `t0` (ms) with value `S0 = 10(t0 - E)`
+and bumped `n` times before its key expires; its highest version is `S0 + n`.
+A later re-seed at clock reading `t1` stores `S1 = 10(t1 - E)`. Then
+`S1 > S0 + n` exactly when `10(t1 - t0) > n`. Hence:
 
-Within those limits versions are unique. Implementations SHOULD keep version
-keys out of the eviction set (13.8) so re-seeding is rare.
+> A re-seed is unique if and only if fewer than 10 increments per millisecond
+> occurred on average since the previous seed, **and** the clock has not gone
+> backwards by more than the gap: with `g` the true time between the two seeds
+> and `d` the net amount the seeding clock lost in between, the condition is
+> `10(g - d) > n`, so a clock regression is harmless only while `d < g - n/10`
+> (ms).
+
+The guarantee therefore **fails only if** more than 10 bumps per millisecond
+(10,000 per second) are sustained since the previous seed, or the clock moves
+backwards (or two hosts disagree, see 18.4) by more than the gap.
+
+Because `incr` refreshes the TTL (13.8), a tag that is written keeps its key;
+the interval `t1 - t0` then spans the key's entire life plus its idle TTL.
+Kinds that are bumped in dense bursts and then go quiet SHOULD be given long
+TTLs, so that the gap `t1 - t0` is large compared with the burst size `n / 10`
+milliseconds; short TTLs are appropriate only for kinds whose bump rate is far
+below 10 per ms.
 
 ## 6. Canonical order and de-duplication
 
@@ -224,7 +237,7 @@ units in JavaScript or Java) MUST convert.
 collapsed to one. If the collapsed tags differ in kind, or are constants with
 different versions, the implementation MUST fail with a `conflict` error.
 
-6.4 The epoch tag (Section 12) takes no special position; it sorts like any tag.
+6.4 The epoch tag (Section 12) takes no special position; it sorts like any tag, and it is part of the tag set that is sorted.
 
 6.5 An ad-hoc key MAY maintain its tags in sorted order as they are added; the
 observable result MUST equal sorting at resolution time.
@@ -249,7 +262,7 @@ Encoding is performed in a single pass over the input (an input `%5F` becomes
 7.3 `%` is itself encoded, so the encoding is injective, and an encoded text
 contains neither `_` nor `:`. Therefore the delimiters `_`, `:t` and `:v` of
 Section 8 can never occur inside a component, and the composite string is
-unambiguous apart from the limitation of 4.5.
+unambiguous.
 
 ## 8. Composite string
 
@@ -262,9 +275,9 @@ tag-field    = ":t" tag-render ":v" version
 
 key-name     = enc-text          ; non-empty
 group-id     = enc-text          ; may be empty
-tag-render   = enc-text "_" enc-text enc-text
-                                 ; enc(name) "_" enc(instance) enc(prefix)
-                                 ; name non-empty
+tag-render   = enc-text "_" enc-text "_" enc-text
+                                 ; enc(name) "_" enc(instance) "_" enc(prefix)
+                                 ; name non-empty; both "_" always present
 
 enc-text     = *( enc-char / pct-esc )
 enc-char     = %x00-24 / %x26-39 / %x3B-5E / %x60-7F / UTF8-NONASCII
@@ -276,18 +289,21 @@ UTF8-NONASCII = %xC2-DF UTF8-tail / %xE0-EF 2UTF8-tail / %xF0-F4 3UTF8-tail
 (`UTF8-tail` = `%x80-BF`, per [RFC3629].) `enc-char` excludes `%`, `_` and `:`.
 
 8.2 The composite string is a one-way derivation. It is hashed, never parsed.
-The production for `tag-render` admits more than one split of
-`enc(instance) enc(prefix)`, which is the limitation of 4.5, not a parsing
-requirement.
+The grammar is nevertheless unambiguous: `enc-text` contains no `_` or `:`,
+so `tag-render` has exactly two `_` and the three components, and every field
+boundary (`:t`, `:v`), can be recovered.
 
 8.3 A key with no tags is valid: `fk2:` key-name `_` group-id.
 
 8.4 Examples (Appendix C lists more):
 
 ```
-fk2:profile_:tenv_prod:v1:tuser_42:v302400000000
-fk2:a%5Fb_c%3Ad:ta_b%5Fc:v1
+fk2:profile_:tenv_prod_:v1:tepoch_global_:v1:tuser_42_:v302400000000
+fk2:a%5Fb_c%3Ad:tepoch_global_:v1:tt_i_P:v1
 ```
+
+The second example is key name `a_b`, group id `c:d`, one constant tag
+`t`/`i` with prefix `P`; note the epoch tag (Section 12) in both.
 
 ## 9. Digest
 
@@ -324,7 +340,7 @@ default `standard`), and OPTIONAL `instance` (fixed instance), `version`
 (constants), `prefix`, `handler`. Tag names MUST be unique within a ring; a
 ring violating this is rejected with `invalid_input`.
 
-11.3 Ring-level defaults: `prefix`, `handler`, `epoch` (boolean, default false).
+11.3 Ring-level defaults: `prefix`, `handler`.
 
 11.4 **Option merge order**, highest priority first, for each of `prefix` and
 `handler`: tag-spec value, then ring default, then process default, then the
@@ -336,9 +352,11 @@ supplied for that tag name when the key is built, else (constants only) the
 empty string. A standard tag with no resolvable instance MUST fail with
 `bad_request`.
 
-11.6 If the ring's `epoch` default is true, the epoch tag (Section 12) at the
-current process epoch version is added, unless the ring already yields a tag
-with the epoch name and instance (idempotent).
+11.6 A ring-built key carries the implicit epoch tag (Section 12) exactly like
+an ad-hoc key. Its prefix is the ring's default prefix if set, else the
+process default (4.3); its version is the process epoch when the key is built.
+A tag spec that is itself the epoch tag (name `epoch`, instance `global`)
+replaces the implicit one.
 
 11.7 A key built by a ring MUST equal the key built ad hoc from the same
 resolved tags: ring construction affects only how the tag list is assembled,
@@ -346,18 +364,26 @@ never the derivation.
 
 ## 12. Epoch tag
 
-12.1 The epoch tag is the constant tag with name `epoch`, instance `global`.
-These strings are part of the cross-implementation contract and MUST NOT be
-changed (they match `EpochTagName` / `EpochTagInstance` in
-`go/fragkeys/epoch.go` and the Django cache utilities).
+12.1 **Implicit epoch.** Every FK/2 key carries the epoch tag: the constant tag
+with name `epoch` and instance `global`. These strings are part of the
+cross-implementation contract and MUST NOT be changed (they match
+`EpochTagName` / `EpochTagInstance` in `go/fragkeys/epoch.go` and the Django
+cache utilities). The tag is added to every key automatically, including keys
+with no other tags; there is no opt-in and no opt-out. If the key's tag list
+already contains a tag with name `epoch` and instance `global` (for example one
+pinned to read an older generation, or declared by a ring spec), that tag is
+used and no implicit one is added.
 
-12.2 Its version is the *process epoch*, default `1`. Raising the epoch changes
-every key that includes the epoch tag, which busts all of them at once.
+12.2 **Version and prefix.** The version is the *process epoch*, taken from
+configuration, default `1`; the prefix is resolved like any tag's (4.3). Both
+are captured **when the key is built**: raising the epoch changes every key
+built afterwards, which busts all of them at once, while a key object built
+earlier keeps its epoch.
 
-12.3 It is an ordinary constant tag: prefix applies, and it sorts canonically
-(6.4). With the empty prefix its rendered name is `epoch_global`, and in the
-composite string it appears between tags such as `env` and `user`, never
-forced first (unlike FK/1's convention of prepending it).
+12.3 It is an ordinary constant tag: it sorts canonically (6.4) and appears in
+vtags and surrogate keys. With empty prefix its rendered name is
+`epoch_global_`, and in the composite string it appears between tags such as
+`env` and `user`, never forced first (unlike FK/1's convention of prepending it).
 
 12.4 The process epoch MUST be identical across every runtime sharing a cache.
 
@@ -370,10 +396,10 @@ the following operations. All values are octet strings.
 |---|---|
 | `group_name()` | Stable identifier. Tags whose handlers share a group name belong to one handler group. |
 | `get(key)` | Value, or absent. |
-| `set(key, value, ttl_s?)` | Unconditional write. `ttl_s` absent or null means no expiry. |
+| `set(key, value, ttl_s?)` | Unconditional write; replaces any TTL. `ttl_s` absent or null means no expiry. |
 | `get_multi(keys)` | Map of the keys that exist; absent keys are omitted. One round trip. |
 | `set_nx(key, value, ttl_s?)` | Write only if the key does not exist. Returns whether it wrote. Atomic. |
-| `incr(key)` | Atomically add 1 to the base-10 int64 stored at the key and return the new value. A missing key is treated as 0 (so the result is `1`). A value that is not a canonical int64, or an increment that would overflow, fails with `not_integer`. Atomic. TTL is left unchanged. |
+| `incr(key, ttl?)` | Atomically add 1 to the base-10 int64 stored at the key and return the new value. A missing key is treated as 0 (so the result is `1`). A value that is not a canonical int64, or an increment that would overflow, fails with `not_integer`. Atomic. `ttl` absent: the TTL is left unchanged; `ttl_s`: the TTL becomes that many seconds, in the same atomic step (a Redis `MULTI` of `INCR` and `PEXPIRE`); `none`: any TTL is removed. |
 | `set_multi(entries)` | (Metadata level) Write several `(key, value, ttl_s?)` entries in one round trip. |
 
 13.2 **Version storage key.** The stored version of a standard tag lives at
@@ -382,21 +408,25 @@ the following operations. All values are octet strings.
 version-key = "fk2:v:" tag-render          ; same tag-render as 8.1
 ```
 
-for example `fk2:v:user_42`. The value is the version in the rendering of 5.2.
+for example `fk2:v:user_42_`. The value is the version in the rendering of 5.2.
 
 13.3 **Resolving one version** (used when a version is read singly or is found
 missing/invalid in a bulk fetch):
 
 1. `get(version-key)`. If present and a *valid version* (13.5): done.
-2. If absent: `set_nx(version-key, seed(now))` then `get(version-key)` and
+2. If absent: `set_nx(version-key, seed(now), ttl)` then `get(version-key)` and
    return what was read. Seeding MUST use set-if-absent and MUST read back,
    so concurrent seeders converge on the single winning value.
 3. If present but not a valid version: apply the legacy reader rule (13.5).
 
+In every write above `ttl` is the effective version TTL of 13.8.
+
 13.4 **Increment.** `increment(tag)` MUST be:
 
-1. ensure seeded: `set_nx(version-key, seed(now))` (the result is ignored);
-2. `incr(version-key)`; the result is the new version.
+1. ensure seeded: `set_nx(version-key, seed(now), ttl)` (the result is ignored);
+2. `incr(version-key, ttl)`; the result is the new version.
+
+`ttl` is the effective version TTL of 13.8.
 
 A bare `incr` on a missing key (which would yield `1`, a value far below any
 seed and likely to repeat) is **forbidden** at the tag layer. If step 2 fails
@@ -422,15 +452,41 @@ individually by 13.3. A key made only of constants issues no storage call.
 
 13.7 **Reset.** `reset(tag)` on a standard tag first resolves the current
 version `v` (13.3), then computes `s = seed(now)`. If `s > v` it stores `s`
-with a plain `set`; otherwise it performs `incr`. The version after `reset`
+with a plain `set` (and the effective TTL of 13.8); otherwise it performs `incr` (likewise). The version after `reset`
 MUST be strictly greater than `v`. `reset` never lowers a version.
 
-13.8 **TTL.** Version keys SHOULD NOT expire and SHOULD be exempt from
-eviction (a dedicated database or `noeviction`). An implementation MAY let a
-tag carry `ttl_s`; it is applied when the implementation writes the version
-with `set` or `set_nx`, and `incr` leaves it unchanged. A lost version key is
-repaired by re-seeding (13.3), which by 5.5 is larger than any earlier value,
-so loss costs a cold cache for that tag, not correctness.
+13.8 **Version TTL policy.** Cold tags must not live forever, so version keys
+carry a TTL.
+
+* **Default version TTL.** Generous: weeks, not days. The default is **21 days**
+  (`1814400` s) and MUST be configurable. `none` (no TTL) is a legal setting.
+* **Per-kind table.** A *kind* is a tag name (raw, unencoded). A table maps a
+  kind to a TTL or to `none`, for example `zebra -> none`,
+  `user.mustache -> 24m`. It MUST be cheap to consult: a static, in-process
+  structure (implementations SHOULD allow it to be hard-coded or compiled in),
+  never a lookup in the cache or a network call. **Lookup order:** the
+  per-kind entry, then the default.
+* **When it applies.** The effective TTL is applied when the version is
+  written: on seed (`set_nx`, 13.3), on the legacy overwrite (13.5), on every
+  increment (13.4) and on reset (13.7). Reads, single or bulk, MUST NOT extend
+  it. A sliding-refresh mode that touches the TTL on read MAY exist but is not
+  the default and is not specified here.
+* **On-increment override.** `increment` and `reset` MAY carry an explicit TTL
+  (seconds, or `none`); it replaces the effective TTL for that write only.
+* **Expiry is repair.** A version key lost to expiry (or eviction) is re-seeded
+  (13.3). By 5.5 the new value exceeds every earlier one provided fewer than 10
+  increments per millisecond occurred on average since the previous seed and
+  the clock has not regressed by more than the gap. Loss therefore costs a cold
+  cache for that tag, not correctness. Hot-write kinds SHOULD have long TTLs
+  (5.5).
+* **Planned extension (informative, not specified).** Exemptions per id or per
+  id range (for example specific instances that never expire) are anticipated;
+  the per-kind table is where they would attach. Implementations MUST NOT
+  assume a format for them.
+
+Deployments SHOULD size the cache so that TTL expiry, not memory-pressure
+eviction, removes version keys. Eviction is tolerated for the same reason
+expiry is: the tag is re-seeded.
 
 13.9 **Resolution is fresh.** Resolving a key MUST consult the handler each
 time. An implementation MAY offer an opt-in local version cache, but it is
@@ -452,7 +508,7 @@ report success.
 
 14.4 The TCK tests 14.1 and 14.3 (fault injection on the memory store). 14.2
 describes caller behaviour above the key layer and is not testable through the
-driver protocol.
+shim protocol.
 
 ## 15. Concurrency
 
@@ -519,7 +575,7 @@ FK/2, or both.
 17.2 Conformance claims MUST name the TCK version (the commit of `spec/tck`)
 and the profile.
 
-17.3 Statements not testable through the driver protocol (14.2; real-backend
+17.3 Statements not testable through the shim protocol (14.2; real-backend
 timing) are still normative but are verified by review, not by the TCK.
 
 ## 18. Security considerations
@@ -542,17 +598,18 @@ unless the transport and access controls make it so. Sidecars expose
 raw, so a user-controlled instance such as `x:v1:tadmin_1` could forge fields
 and make one user's key equal another's. FK/2 percent-encodes `%`, `_` and `:`
 in every component (Section 7), which removes forgery of delimiters. Callers
-SHOULD still validate instance values, and note the prefix limitation of 4.5:
-user input MUST NOT be allowed to select the prefix.
+SHOULD still validate instance values; user input SHOULD NOT be allowed to
+select the prefix.
 
 18.4 **Clock skew.** Seeds come from the host wall clock. If host A's clock
 leads true time by `d` ms and seeds a tag at true time `t0`, the version is
-`10(t0 + d - E)`. After the key is lost, a correct host re-seeding before
-`t0 + d` produces a value `<=` that version, which breaks the uniqueness
-argument of 5.5 within a window of `d`. A clock that steps backwards has the
+`10(t0 + d - E)`. Since expiry and re-seed are normal (13.8), after the key
+expires a correct host re-seeding before `t0 + d` produces a value `<=` that
+version, which breaks the uniqueness argument of 5.5 within a window of `d`. A clock that steps backwards has the
 same effect. Deployments MUST run an NTP (or equivalent) discipline on every
 host that can seed, SHOULD alarm on skew above a few hundred milliseconds, and
-SHOULD keep version keys non-evicting so re-seeding is the exception. The
+SHOULD give hot-write kinds long TTLs (5.5, 13.8) so the gap between seeds
+dwarfs any plausible skew. The
 `set_nx` rule limits the damage to the *first* seeder of a given tag.
 
 18.5 **Denial of service.** Version-key churn is bounded by the number of live
@@ -606,13 +663,14 @@ FK/2, so call sites need no change.
 * [RFC5234] Crocker, D. and P. Overell, "Augmented BNF for Syntax Specifications: ABNF", STD 68, RFC 5234, 2008.
 * [RFC8174] Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words", BCP 14, RFC 8174, 2017.
 * [RFC8259] Bray, T., "The JavaScript Object Notation (JSON) Data Interchange Format", STD 90, RFC 8259, 2017.
-* `spec/tck/PROTOCOL.md` — conformance driver protocol and case format.
+* `spec/tck/PROTOCOL.md` — conformance shim protocol and case format.
 * `go/fragkeys/*.go`, `go/testdata/golden_keys.json` — FK/1 reference behaviour and vectors.
 
 ## 21. Change log of this spec
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.0-draft.2 | 2026-12-18 | Owner review: rendered tag name is `enc(tag)_enc(instance)_enc(prefix)` with both separators always present (instance/prefix ambiguity removed, 4.4/4.5); the epoch tag is implicit on every key, no ring opt-in (11.6, 12); version-key TTL policy replaces "SHOULD NOT expire": 21-day default, per-kind table, on-increment override, TTL on seed and increment, uniqueness argument re-derived for normal expiry (5.5, 13.8, 18.4); handler `incr` takes a TTL (13.1); "driver" renamed "conformance shim". |
 | 2.0.0-draft.1 | 2026-12-18 | First FK/2 draft: int64 versions seeded from a fixed epoch, `SET NX` seeding, atomic increment, canonical order, percent-encoded composite string with `fk2:` marker, key-ring merge order, sidecar, conformance levels and TCK. FK/1 frozen as Appendix B. |
 
 ---
@@ -622,7 +680,7 @@ FK/2, so call sites need no change.
 ```abnf
 composite     = "fk2:" key-name "_" group-id *tag-field
 tag-field     = ":t" tag-render ":v" version
-tag-render    = enc-text "_" enc-text enc-text   ; name "_" instance prefix
+tag-render    = enc-text "_" enc-text "_" enc-text   ; name "_" instance "_" prefix
 version-key   = "fk2:v:" tag-render
 sidecar-key   = digest ":meta"
 digest        = 32HEXLC
@@ -673,7 +731,7 @@ B.2 **Version spelling.** `fk1-version` is the decimal text of an IEEE-754
 double exactly as CPython `repr(float)` renders it: shortest round-trip digits,
 always a `.0` for whole numbers below 1e16 (`1.0`, `1748000000000.0`),
 exponent form from 1e16 (`1e+16`), drift preserved (`1748000000000.2002`).
-The TCK supplies FK/1 versions as **text** (`version_text`) so a driver need not
+The TCK supplies FK/1 versions as **text** (`version_text`) so a shim need not
 format floats; the Go `pyfloat` package is the reference formatter.
 
 B.3 **Versions and storage.** Standard tags store the float text under the bare
@@ -698,9 +756,9 @@ Clock `2026-12-17T00:00:00Z` (`1797465600000` ms) gives
 
 | Input | Composite string | Digest |
 |---|---|---|
-| key `profile`, no group; constant `env`/`prod` (v1); standard `user`/`42` at the seed | `fk2:profile_:tenv_prod:v1:tuser_42:v302400000000` | `a9d145d7d7bb65dceacf46a44aeaca73` |
-| tag `a_b`/instance `c` | `...:ta%5Fb_c:v1` | distinct from tag `a`/instance `b_c`, which renders `...:ta_b%5Fc:v1` |
-| instance `x:y` | `...:tt_x%3Ay:v1` | |
-| key `bare`, no tags | `fk2:bare_` | |
+| key `profile`, no group; constant `env`/`prod` (v1); standard `user`/`42` at the seed; implicit epoch | `fk2:profile_:tenv_prod_:v1:tepoch_global_:v1:tuser_42_:v302400000000` | `25538f7461ea5b51602de97ce5d219ca` |
+| tag `a_b`/instance `c` | `...:ta%5Fb_c_:v1` | distinct from tag `a`/instance `b_c`, which renders `...:ta_b%5Fc_:v1` |
+| instance `x:y`, prefix `P` | `...:tt_x%3Ay_P:v1` | |
+| key `bare`, no tags | `fk2:bare_:tepoch_global_:v1` | `560fbf7e3a936953720ed82f01edcac1` |
 
 The TCK cases in `spec/tck/cases/` are the exhaustive list of worked examples.

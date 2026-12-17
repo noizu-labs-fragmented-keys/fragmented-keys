@@ -28,7 +28,7 @@
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "302400000400"
       }
     ]

@@ -15,6 +15,25 @@ func match(expect, actual any, path string) string {
 		if _, ok := m["$any"]; ok {
 			return ""
 		}
+		if r, ok := m["$range"]; ok {
+			lohi, ok := r.([]any)
+			n, isNum := actual.(jsonNumber)
+			if !ok || len(lohi) != 2 {
+				return fmt.Sprintf("%s: $range needs [min,max]", path)
+			}
+			if !isNum {
+				return fmt.Sprintf("%s: $range needs a number, got %s", path, kind(actual))
+			}
+			lo, _ := lohi[0].(jsonNumber)
+			hi, _ := lohi[1].(jsonNumber)
+			x, _ := new(big.Rat).SetString(string(n))
+			l, _ := new(big.Rat).SetString(string(lo))
+			h, _ := new(big.Rat).SetString(string(hi))
+			if x == nil || l == nil || h == nil || x.Cmp(l) < 0 || x.Cmp(h) > 0 {
+				return fmt.Sprintf("%s: %s is outside [%s,%s]", path, n, lo, hi)
+			}
+			return ""
+		}
 		if p, ok := m["$regex"]; ok {
 			pat, ok := p.(string)
 			if !ok {

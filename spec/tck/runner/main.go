@@ -1,4 +1,4 @@
-// Command fk-tck runs the Fragmented Keys conformance cases against a driver
+// Command fk-tck runs the Fragmented Keys conformance cases against a shim
 // process speaking the protocol in spec/tck/PROTOCOL.md.
 package main
 
@@ -31,7 +31,7 @@ type testCase struct {
 	file        string
 }
 
-type driver struct {
+type shim struct {
 	cmd    *exec.Cmd
 	in     io.WriteCloser
 	out    *bufio.Reader
@@ -54,7 +54,7 @@ func decode(b []byte, v any) error {
 	return d.Decode(v)
 }
 
-func startDriver(command string) (*driver, error) {
+func startShim(command string) (*shim, error) {
 	cmd := exec.Command("sh", "-c", command)
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
@@ -68,11 +68,11 @@ func startDriver(command string) (*driver, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	return &driver{cmd: cmd, in: in, out: bufio.NewReaderSize(out, 1<<20)}, nil
+	return &shim{cmd: cmd, in: in, out: bufio.NewReaderSize(out, 1<<20)}, nil
 }
 
 // call sends one request and waits (bounded) for its response.
-func (d *driver) call(op string, params map[string]any) (*response, error) {
+func (d *shim) call(op string, params map[string]any) (*response, error) {
 	d.nextID++
 	req := map[string]any{"id": d.nextID, "op": op}
 	for k, v := range params {
@@ -86,7 +86,7 @@ func (d *driver) call(op string, params map[string]any) (*response, error) {
 		return nil, err
 	}
 	if _, err := d.in.Write(append(b, '\n')); err != nil {
-		return nil, fmt.Errorf("write to driver: %w", err)
+		return nil, fmt.Errorf("write to shim: %w", err)
 	}
 	type lineRes struct {
 		line []byte
@@ -100,11 +100,11 @@ func (d *driver) call(op string, params map[string]any) (*response, error) {
 	select {
 	case r := <-ch:
 		if r.err != nil {
-			return nil, fmt.Errorf("read from driver: %w", r.err)
+			return nil, fmt.Errorf("read from shim: %w", r.err)
 		}
 		var resp response
 		if err := decode(r.line, &resp); err != nil {
-			return nil, fmt.Errorf("driver sent invalid JSON %q: %w", strings.TrimSpace(string(r.line)), err)
+			return nil, fmt.Errorf("shim sent invalid JSON %q: %w", strings.TrimSpace(string(r.line)), err)
 		}
 		if resp.ID != d.nextID {
 			return nil, fmt.Errorf("response id %d does not match request id %d", resp.ID, d.nextID)
@@ -115,7 +115,7 @@ func (d *driver) call(op string, params map[string]any) (*response, error) {
 	}
 }
 
-func (d *driver) close() {
+func (d *shim) close() {
 	d.call("bye", nil)
 	d.in.Close()
 	done := make(chan struct{})
@@ -186,7 +186,7 @@ func compact(v any) string {
 }
 
 // runCase returns "" on pass, else a failure description.
-func runCase(d *driver, c testCase, redis string) string {
+func runCase(d *shim, c testCase, redis string, redisDB int) string {
 	if r, err := d.call("reset", nil); err != nil || !r.OK {
 		return fmt.Sprintf("setup: reset failed: %v %s", err, compact(r))
 	}
@@ -194,7 +194,7 @@ func runCase(d *driver, c testCase, redis string) string {
 		return fmt.Sprintf("setup: profile.set failed: %v %s", err, compact(r))
 	}
 	if redis != "" && !has(c.Requires, "memory") {
-		p := map[string]any{"kind": "redis", "addr": redis, "db": 0}
+		p := map[string]any{"kind": "redis", "addr": redis, "db": redisDB}
 		if r, err := d.call("store.use", p); err != nil || !r.OK {
 			return fmt.Sprintf("setup: store.use redis failed: %v %s", err, compact(r))
 		}
@@ -230,19 +230,20 @@ func runCase(d *driver, c testCase, redis string) string {
 
 func main() {
 	run := flag.NewFlagSet("run", flag.ExitOnError)
-	drv := run.String("driver", "", "command that starts the driver (run through sh -c)")
+	drv := run.String("shim", "", "command that starts the conformance shim (run through sh -c)")
 	level := run.String("level", "metadata", "highest level to run: core|storage|metadata")
 	profile := run.String("profile", "all", "fk1|fk2|all")
 	casesDir := run.String("cases", defaultCases(), "directory holding case files")
 	redis := run.String("redis", "", "host:port of a Redis to run store cases against")
+	redisDB := run.Int("redis-db", 15, "dedicated Redis db index (flushed by the shim)")
 	verbose := run.Bool("v", false, "print the description of failing cases")
 	if len(os.Args) < 2 || os.Args[1] != "run" {
-		fmt.Fprintln(os.Stderr, "usage: fk-tck run --driver \"<command>\" [--level core|storage|metadata] [--profile fk1|fk2|all] [--cases dir] [--redis addr]")
+		fmt.Fprintln(os.Stderr, "usage: fk-tck run --shim \"<command>\" [--level core|storage|metadata] [--profile fk1|fk2|all] [--cases dir] [--redis addr]")
 		os.Exit(3)
 	}
 	run.Parse(os.Args[2:])
 	if *drv == "" || levelRank[*level] == 0 || !has([]string{"fk1", "fk2", "all"}, *profile) {
-		fmt.Fprintln(os.Stderr, "fk-tck: need --driver, a valid --level and --profile")
+		fmt.Fprintln(os.Stderr, "fk-tck: need --shim, a valid --level and --profile")
 		os.Exit(3)
 	}
 	cases, err := loadCases(*casesDir)
@@ -250,9 +251,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, "fk-tck:", err)
 		os.Exit(3)
 	}
-	d, err := startDriver(*drv)
+	d, err := startShim(*drv)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fk-tck: cannot start driver:", err)
+		fmt.Fprintln(os.Stderr, "fk-tck: cannot start shim:", err)
 		os.Exit(3)
 	}
 	hr, err := d.call("hello", nil)
@@ -270,7 +271,7 @@ func main() {
 			}
 		}
 	}
-	fmt.Printf("driver: %v %v (protocol %v)\n", hello["implementation"], hello["version"], hello["protocol"])
+	fmt.Printf("shim: %v %v (protocol %v)\n", hello["implementation"], hello["version"], hello["protocol"])
 
 	pass, fail, skip := 0, 0, 0
 	counts := map[string]*[3]int{} // "profile/level" -> pass, fail, skip
@@ -295,15 +296,18 @@ func main() {
 		case levelRank[c.Level] > levelRank[*level]:
 			reason = "level filtered"
 		case !declared:
-			reason = "driver does not declare " + key
+			reason = "shim does not declare " + key
 		default:
 			for _, r := range c.Requires {
 				if !stores[r] {
-					reason = "driver lacks store " + r
+					reason = "shim lacks store " + r
 				}
 			}
 			if *redis != "" && !stores["redis"] && !has(c.Requires, "memory") {
-				reason = "driver lacks store redis"
+				reason = "shim lacks store redis"
+			}
+			if has(c.Requires, "redis") && *redis == "" {
+				reason = "needs --redis"
 			}
 		}
 		if reason != "" {
@@ -311,7 +315,7 @@ func main() {
 			counts[key][2]++
 			continue
 		}
-		if why := runCase(d, c, *redis); why != "" {
+		if why := runCase(d, c, *redis, *redisDB); why != "" {
 			fail++
 			counts[key][1]++
 			fmt.Printf("FAIL %s\n    %s\n", id, why)

@@ -9,7 +9,7 @@
         "op": "tag.epoch",
         "ref": "a",
         "expect": {
-          "rendered": "epoch_global"
+          "rendered": "epoch_global_"
         }
       },
       {
@@ -26,7 +26,7 @@
         "op": "tag.epoch",
         "ref": "b",
         "expect": {
-          "rendered": "epoch_globalGNP"
+          "rendered": "epoch_global_GNP"
         }
       },
       {
@@ -48,20 +48,56 @@
     ]
   },
   {
+    "name": "epoch-is-implicit-on-every-key",
+    "level": "core",
+    "profile": "fk2",
+    "description": "12.1: every FK/2 key carries epoch/global, even with no tags; there is no opt-out; the version and prefix are taken from configuration when the key is built.",
+    "steps": [
+      {
+        "op": "key.new",
+        "ref": "k0",
+        "name": "bare",
+        "tags": []
+      },
+      {
+        "op": "key.raw",
+        "key": "k0",
+        "expect": "fk2:bare_:tepoch_global_:v1"
+      },
+      {
+        "op": "key.digest",
+        "key": "k0",
+        "expect": "560fbf7e3a936953720ed82f01edcac1"
+      },
+      {
+        "op": "config.set",
+        "epoch": 2,
+        "prefix": "P"
+      },
+      {
+        "op": "key.new",
+        "ref": "k1",
+        "name": "bare",
+        "tags": []
+      },
+      {
+        "op": "key.raw",
+        "key": "k1",
+        "expect": "fk2:bare_:tepoch_global_P:v2"
+      },
+      {
+        "op": "key.raw",
+        "key": "k0",
+        "expect": "fk2:bare_:tepoch_global_:v1"
+      }
+    ]
+  },
+  {
     "name": "epoch-bump-changes-every-key",
     "level": "core",
     "profile": "fk2",
-    "description": "12.2: raising the epoch changes the digest of every key that carries it.",
+    "description": "12.2: raising the epoch changes the digest of every key built afterwards.",
     "steps": [
-      {
-        "op": "tag.epoch",
-        "ref": "e1"
-      },
-      {
-        "op": "tag.epoch",
-        "ref": "e2",
-        "version": 2
-      },
       {
         "op": "tag.constant",
         "ref": "a",
@@ -73,38 +109,59 @@
         "ref": "k1",
         "name": "content",
         "tags": [
-          "e1",
           "a"
         ]
+      },
+      {
+        "op": "config.set",
+        "epoch": 2
       },
       {
         "op": "key.new",
         "ref": "k2",
         "name": "content",
         "tags": [
-          "e2",
           "a"
         ]
       },
       {
         "op": "key.raw",
         "key": "k1",
-        "expect": "fk2:content_:tepoch_global:v1:tpage_careers:v1"
+        "expect": "fk2:content_:tepoch_global_:v1:tpage_careers_:v1"
       },
       {
         "op": "key.digest",
         "key": "k1",
-        "expect": "0462e31df9c2f9c8c8ab9325a3060a50"
+        "expect": "053916de70c3e3969811193405788697"
       },
       {
         "op": "key.raw",
         "key": "k2",
-        "expect": "fk2:content_:tepoch_global:v2:tpage_careers:v1"
+        "expect": "fk2:content_:tepoch_global_:v2:tpage_careers_:v1"
       },
       {
         "op": "key.digest",
         "key": "k2",
-        "expect": "12a7b78f41e32b7a4889a845d719d154"
+        "expect": "247737bd834a6389c5dde39deec5f7ab"
+      },
+      {
+        "op": "tag.epoch",
+        "ref": "old",
+        "version": 1
+      },
+      {
+        "op": "key.new",
+        "ref": "k3",
+        "name": "content",
+        "tags": [
+          "a",
+          "old"
+        ]
+      },
+      {
+        "op": "key.raw",
+        "key": "k3",
+        "expect": "fk2:content_:tepoch_global_:v1:tpage_careers_:v1"
       }
     ]
   }

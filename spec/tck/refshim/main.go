@@ -1,5 +1,5 @@
-// Command refdriver is a protocol driver (spec/tck/PROTOCOL.md) over a literal,
-// memory-only implementation of FK-SPEC 2.0. It exists to prove that the spec
+// Command refshim is a conformance shim (spec/tck/PROTOCOL.md) over a literal,
+// implementation of FK-SPEC 2.0. It exists to prove that the spec
 // and the TCK cases agree; it is not a library.
 package main
 
@@ -19,6 +19,8 @@ import (
 type keyDef struct {
 	name, group string
 	tags        []*tag
+	epochVer    int64 // 12.1: captured when the key is built
+	epochPrefix string
 }
 
 type spec struct {
@@ -31,19 +33,20 @@ type spec struct {
 type ring struct {
 	name            string
 	prefix, handler *string
-	epoch           bool
 	specs           []spec
 }
 
 type server struct {
-	clock   atomic.Int64 // unix ms; <0 = system clock
-	profile string
-	prefix  string
-	epoch   int64
-	stores  map[string]*memStore
-	tags    map[string]*tag
-	keys    map[string]*keyDef
-	rings   map[string]*ring
+	clock      atomic.Int64 // unix ms; <0 = system clock
+	profile    string
+	prefix     string
+	epoch      int64
+	stores     map[string]*handler
+	ttlDefault ttl
+	ttlKinds   map[string]ttl
+	tags       map[string]*tag
+	keys       map[string]*keyDef
+	rings      map[string]*ring
 }
 
 func newServer() *server {
@@ -62,11 +65,12 @@ func (s *server) now() int64 {
 func (s *server) reset() {
 	s.clock.Store(-1)
 	s.profile, s.prefix, s.epoch = "fk2", "", 1
-	s.stores = map[string]*memStore{"default": newMem("default", s.now)}
+	s.stores = map[string]*handler{"default": newHandler("default", newMem(s.now))}
+	s.ttlDefault, s.ttlKinds = secs(21*24*3600), map[string]ttl{} // 13.8
 	s.tags, s.keys, s.rings = map[string]*tag{}, map[string]*keyDef{}, map[string]*ring{}
 }
 
-func (s *server) handlerByName(n string) (*memStore, error) {
+func (s *server) handlerByName(n string) (*handler, error) {
 	if n == "" {
 		n = "default"
 	}
@@ -77,7 +81,7 @@ func (s *server) handlerByName(n string) (*memStore, error) {
 	return h, nil
 }
 
-func (s *server) handlerFor(t *tag) (*memStore, error) { return s.handlerByName(t.handler) }
+func (s *server) handlerFor(t *tag) (*handler, error) { return s.handlerByName(t.handler) }
 
 // ---- parameter helpers: panic with *fkErr, recovered in handle ----
 
@@ -155,6 +159,39 @@ func (p params) version(k string) *int64 {
 	return &v
 }
 
+func parseTTL(v any) ttl {
+	switch x := v.(type) {
+	case json.Number:
+		n, err := strconv.ParseInt(string(x), 10, 64)
+		if err != nil || n < 0 {
+			bad("ttl must be a non-negative integer or \"none\"")
+		}
+		return secs(n)
+	case string:
+		if x == "none" {
+			return ttlNoneV
+		}
+	}
+	bad("ttl must be a non-negative integer or \"none\"")
+	return ttl{}
+}
+
+// ttlOpt: absent means keep/none depending on the call.
+func (p params) ttlOpt(k string) ttl {
+	if !p.has(k) {
+		return ttl{}
+	}
+	return parseTTL(p[k])
+}
+
+func (p params) ttlPtr(k string) *ttl {
+	if !p.has(k) {
+		return nil
+	}
+	t := parseTTL(p[k])
+	return &t
+}
+
 func (p params) strs(k string) []string {
 	l, ok := p[k].([]any)
 	if !ok {
@@ -185,12 +222,24 @@ func (s *server) key(name string) *keyDef {
 	return k
 }
 
-func (s *server) store(p params) *memStore {
+func (s *server) store(p params) *handler {
 	h, err := s.handlerByName(p.strOr("handler", "default"))
 	if err != nil {
 		panic(err)
 	}
 	return h
+}
+
+// withEpoch implements 12.1: the epoch constant tag is added unless the key
+// already carries a tag named epoch with instance global.
+func (k *keyDef) withEpoch() []*tag {
+	for _, t := range k.tags {
+		if t.name == "epoch" && t.instance == "global" {
+			return k.tags
+		}
+	}
+	e := &tag{constant: true, name: "epoch", instance: "global", prefix: k.epochPrefix, version: k.epochVer, handler: "default"}
+	return append(append([]*tag(nil), k.tags...), e)
 }
 
 func rawTag(t *tag) string { return t.name + "_" + t.instance + t.prefix }
@@ -207,7 +256,7 @@ func (s *server) composite(k *keyDef) (string, []resolved, error) {
 	if k.name == "" {
 		return "", nil, ferr("invalid_input", "key name must not be empty")
 	}
-	rs, err := s.resolve(k.tags)
+	rs, err := s.resolve(k.withEpoch())
 	if err != nil {
 		return "", nil, err
 	}
@@ -230,7 +279,6 @@ func (s *server) newTag(p params, constant bool, pfx, handler *string) *tag {
 	if v := p.optStr("handler"); v != nil {
 		t.handler = *v
 	}
-	t.ttl = p.optInt("ttl_s")
 	if err := checkUTF8(t.name, t.instance, t.prefix); err != nil {
 		panic(err)
 	}
@@ -265,7 +313,6 @@ func (s *server) ringKey(p params) *keyDef {
 		}
 	}
 	k := &keyDef{name: r.name, group: p.strOr("group", "")}
-	has := false
 	for _, sp := range r.specs {
 		// 11.4: tag spec > ring default > process default > built-in.
 		pfx, h := r.prefix, r.handler
@@ -301,15 +348,11 @@ func (s *server) ringKey(p params) *keyDef {
 		if err := checkUTF8(t.name, t.instance, t.prefix); err != nil {
 			panic(err)
 		}
-		has = has || (t.name == "epoch" && t.instance == "global")
 		k.tags = append(k.tags, t)
 	}
-	if r.epoch && !has { // 11.6
-		pfx := s.prefix
-		if r.prefix != nil {
-			pfx = *r.prefix
-		}
-		k.tags = append(k.tags, &tag{constant: true, name: "epoch", instance: "global", prefix: pfx, version: s.epoch, handler: "default"})
+	k.epochVer, k.epochPrefix = s.epoch, s.prefix // 11.6: implicit epoch, ring prefix wins
+	if r.prefix != nil {
+		k.epochPrefix = *r.prefix
 	}
 	return k
 }
@@ -355,9 +398,9 @@ func (s *server) handle(op string, p params) (res any, err error) {
 	}
 	switch op {
 	case "hello":
-		return map[string]any{"implementation": "fk-refdriver", "version": "0.1.0", "protocol": "fk-tck/1",
+		return map[string]any{"implementation": "fk-refshim", "version": "0.1.0", "protocol": "fk-tck/1",
 			"profiles": map[string]any{"fk1": []string{"core"}, "fk2": []string{"core", "storage", "metadata"}},
-			"stores":   []string{"memory"}}, nil
+			"stores":   []string{"memory", "redis"}}, nil
 	case "reset":
 		s.reset()
 		return nil, nil
@@ -386,19 +429,36 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		if v := p.optInt("epoch"); v != nil {
 			s.epoch = *v
 		}
+		if p.has("version_ttl_default") {
+			s.ttlDefault = parseTTL(p["version_ttl_default"])
+		}
+		if kinds, ok := p["version_ttl_kinds"].(map[string]any); ok {
+			s.ttlKinds = map[string]ttl{}
+			for name, v := range kinds {
+				s.ttlKinds[name] = parseTTL(v)
+			}
+		}
 		return nil, nil
 	case "bye":
 		return nil, nil
 
 	case "store.use":
-		if p.str("kind") != "memory" {
+		n := p.strOr("name", "default")
+		switch p.str("kind") {
+		case "memory":
+			s.stores[n] = newHandler(n, newMem(s.now))
+		case "redis":
+			rb, e := dialRedis(p.str("addr"), p.integer("db"))
+			if e != nil {
+				return nil, e
+			}
+			s.stores[n] = newHandler(n, rb)
+		default:
 			return nil, ferr("unsupported", "store kind %q", p.str("kind"))
 		}
-		n := p.strOr("name", "default")
-		s.stores[n] = newMem(n, s.now)
 		return nil, nil
 	case "store.set":
-		return nil, s.store(p).Set(p.str("key"), p.str("value"), p.optInt("ttl_s"))
+		return nil, s.store(p).Set(p.str("key"), p.str("value"), p.ttlOpt("ttl_s"))
 	case "store.get":
 		v, ok, e := s.store(p).Get(p.str("key"))
 		if e != nil || !ok {
@@ -412,17 +472,23 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		}
 		return m, nil
 	case "store.set_nx":
-		return s.store(p).SetNX(p.str("key"), p.str("value"), p.optInt("ttl_s"))
+		return s.store(p).SetNX(p.str("key"), p.str("value"), p.ttlOpt("ttl_s"))
 	case "store.incr":
-		return vs(s.store(p).Incr(p.str("key")))
+		return vs(s.store(p).Incr(p.str("key"), p.ttlOpt("ttl_s")))
 	case "store.raw_get":
-		if v, ok := s.store(p).rawGet(p.str("key")); ok {
-			return v, nil
+		v, ok, e := s.store(p).be.rawGet(p.str("key"))
+		if e != nil || !ok {
+			return nil, e
 		}
-		return nil, nil
+		return v, nil
+	case "store.raw_ttl":
+		v, e := s.store(p).be.rawTTL(p.str("key"))
+		if e != nil || v == nil {
+			return nil, e
+		}
+		return *v, nil
 	case "store.raw_set":
-		s.store(p).rawSet(p.str("key"), p.str("value"))
-		return nil, nil
+		return nil, s.store(p).be.rawSet(p.str("key"), p.str("value"))
 	case "store.stats":
 		h := s.store(p)
 		h.mu.Lock()
@@ -433,7 +499,7 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		}
 		return out, nil
 	case "store.stats_reset":
-		hs := []*memStore{}
+		hs := []*handler{}
 		if p.has("handler") {
 			hs = append(hs, s.store(p))
 		} else {
@@ -475,10 +541,10 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		return vs(s.resolveOne(t))
 	case "tag.increment":
 		needFK2()
-		return vs(s.increment(s.tag(p, "tag")))
+		return vs(s.increment(s.tag(p, "tag"), p.ttlPtr("ttl")))
 	case "tag.reset":
 		needFK2()
-		return vs(s.resetTag(s.tag(p, "tag")))
+		return vs(s.resetTag(s.tag(p, "tag"), p.ttlPtr("ttl")))
 	case "tag.seed":
 		needFK2()
 		t := s.tag(p, "tag")
@@ -491,7 +557,7 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		t, times := s.tag(p, "tag"), p.integer("times")
 		return nil, s.parallel(p.integer("workers"), func() error {
 			for i := int64(0); i < times; i++ {
-				if _, e := s.increment(t); e != nil {
+				if _, e := s.increment(t, nil); e != nil {
 					return e
 				}
 			}
@@ -512,7 +578,7 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		return map[string]any{"distinct": len(seen)}, e
 
 	case "key.new":
-		k := &keyDef{name: p.str("name"), group: p.strOr("group", "")}
+		k := &keyDef{name: p.str("name"), group: p.strOr("group", ""), epochVer: s.epoch, epochPrefix: s.prefix}
 		for _, r := range p.strs("tags") {
 			t, ok := s.tags[r]
 			if !ok {
@@ -551,7 +617,6 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		if d, ok := p["defaults"].(map[string]any); ok {
 			dp := params(d)
 			r.prefix, r.handler = dp.optStr("prefix"), dp.optStr("handler")
-			r.epoch, _ = d["epoch"].(bool)
 		}
 		seen := map[string]bool{}
 		specs, _ := p["tags"].([]any)
@@ -582,14 +647,14 @@ func (s *server) handle(op string, p params) (res any, err error) {
 		if e != nil {
 			return nil, e
 		}
-		d, ttl := digest(c), p.optInt("ttl_s")
-		ttlJSON := "null"
-		if ttl != nil {
-			ttlJSON = strconv.FormatInt(*ttl, 10)
+		d, ttlv := digest(c), p.optInt("ttl_s")
+		ttlJSON, et := "null", ttlNoneV
+		if ttlv != nil {
+			ttlJSON, et = strconv.FormatInt(*ttlv, 10), secs(*ttlv)
 		}
 		meta := `{"stored_at":` + jsonStr(isoSeconds(s.now())) + `,"origin_request_id":` +
 			jsonStr(p.str("origin_request_id")) + `,"ttl_s":` + ttlJSON + `}`
-		e = s.store(p).SetMulti([]setEntry{{d, p.str("value"), ttl}, {d + ":meta", meta, ttl}})
+		e = s.store(p).SetMulti([]setEntry{{d, p.str("value"), et}, {d + ":meta", meta, et}})
 		return map[string]any{"digest": d}, e
 	case "meta.get":
 		needFK2()

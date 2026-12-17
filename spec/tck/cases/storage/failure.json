@@ -29,7 +29,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tuser_42:v302400000000"
+        "expect": "fk2:k_:tepoch_global_:v1:tuser_42_:v302400000000"
       },
       {
         "op": "store.fault",
@@ -67,11 +67,11 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tuser_42:v302400000000"
+        "expect": "fk2:k_:tepoch_global_:v1:tuser_42_:v302400000000"
       },
       {
         "op": "store.raw_get",
-        "key": "fk2:v:user_42",
+        "key": "fk2:v:user_42_",
         "expect": "302400000000"
       }
     ]
@@ -119,7 +119,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_1:v302400000000:tb_2:v302400000000"
+        "expect": "fk2:k_:ta_1_:v302400000000:tb_2_:v302400000000:tepoch_global_:v1"
       },
       {
         "op": "store.fault",
@@ -144,7 +144,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_1:v302400000000:tb_2:v302400000000"
+        "expect": "fk2:k_:ta_1_:v302400000000:tb_2_:v302400000000:tepoch_global_:v1"
       }
     ]
   },
@@ -178,7 +178,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_1:v1"
+        "expect": "fk2:k_:ta_1_:v1:tepoch_global_:v1"
       }
     ]
   }

@@ -116,7 +116,7 @@
     "name": "version-text-verbatim",
     "level": "core",
     "profile": "fk1",
-    "description": "B.2: the version spelling is whatever the driver is given; FK/1 cases carry text so no float formatting is needed.",
+    "description": "B.2: the version spelling is whatever the shim is given; FK/1 cases carry text so no float formatting is needed.",
     "steps": [
       {
         "op": "tag.constant",

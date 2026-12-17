@@ -51,7 +51,7 @@
       {
         "op": "key.raw",
         "key": "ka",
-        "expect": "fk2:r_:tx_1R:v1:ty_1T:v1"
+        "expect": "fk2:r_:tepoch_global_R:v1:tx_1_R:v1:ty_1_T:v1"
       },
       {
         "op": "ring.key",
@@ -64,7 +64,7 @@
       {
         "op": "key.raw",
         "key": "kb",
-        "expect": "fk2:r_:tz_1G:v1"
+        "expect": "fk2:r_:tepoch_global_G:v1:tz_1_G:v1"
       }
     ]
   },
@@ -127,25 +127,25 @@
       {
         "op": "key.raw",
         "key": "kr",
-        "expect": "fk2:orders_eu:ta_fixed:v4:tb_2:v1"
+        "expect": "fk2:orders_eu:ta_fixed_:v4:tb_2_:v1:tepoch_global_:v1"
       },
       {
         "op": "key.raw",
         "key": "ka",
-        "expect": "fk2:orders_eu:ta_fixed:v4:tb_2:v1"
+        "expect": "fk2:orders_eu:ta_fixed_:v4:tb_2_:v1:tepoch_global_:v1"
       },
       {
         "op": "key.digest",
         "key": "kr",
-        "expect": "00e43ff08180128d09df7eb6b0ed1195"
+        "expect": "c40eba2dfdcb82a2a69dc17c33a6ab26"
       }
     ]
   },
   {
-    "name": "ring-epoch-option",
+    "name": "ring-implicit-epoch",
     "level": "core",
     "profile": "fk2",
-    "description": "11.6/12: ring option epoch adds the epoch tag at the process epoch, idempotently.",
+    "description": "11.6/12.1: a ring-built key carries the implicit epoch tag, with the ring's default prefix; an explicit epoch spec wins over it.",
     "steps": [
       {
         "op": "config.set",
@@ -162,7 +162,7 @@
           }
         ],
         "defaults": {
-          "epoch": true
+          "prefix": "P"
         }
       },
       {
@@ -176,7 +176,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:e_:ta_1:v1:tepoch_global:v3"
+        "expect": "fk2:e_:ta_1_P:v1:tepoch_global_P:v3"
       },
       {
         "op": "ring.define",
@@ -193,10 +193,7 @@
             "name": "a",
             "kind": "constant"
           }
-        ],
-        "defaults": {
-          "epoch": true
-        }
+        ]
       },
       {
         "op": "ring.key",
@@ -209,7 +206,7 @@
       {
         "op": "key.raw",
         "key": "k2",
-        "expect": "fk2:e_:ta_1:v1:tepoch_global:v5"
+        "expect": "fk2:e_:ta_1_:v1:tepoch_global_:v5"
       }
     ]
   },

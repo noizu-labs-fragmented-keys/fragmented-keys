@@ -15,7 +15,7 @@
         "name": "t",
         "instance": "i",
         "expect": {
-          "rendered": "t_iG1"
+          "rendered": "t_i_G1"
         }
       },
       {
@@ -25,7 +25,7 @@
         "instance": "i",
         "prefix": "X",
         "expect": {
-          "rendered": "t_iX"
+          "rendered": "t_i_X"
         }
       },
       {
@@ -38,7 +38,7 @@
         "name": "t",
         "instance": "i",
         "expect": {
-          "rendered": "t_iG2"
+          "rendered": "t_i_G2"
         }
       },
       {
@@ -54,7 +54,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:tt_iG1:v1:tt_iG2:v1:tt_iX:v1"
+        "expect": "fk2:k_:tepoch_global_G2:v1:tt_i_G1:v1:tt_i_G2:v1:tt_i_X:v1"
       }
     ]
   }

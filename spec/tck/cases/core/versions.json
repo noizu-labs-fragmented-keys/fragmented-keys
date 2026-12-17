@@ -27,7 +27,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_1:v1"
+        "expect": "fk2:k_:ta_1_:v1:tepoch_global_:v1"
       }
     ]
   },
@@ -87,7 +87,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_i:v0:tb_i:v42:tc_i:v9223372036854775807:td_i:v-5:te_i:v-9223372036854775808"
+        "expect": "fk2:k_:ta_i_:v0:tb_i_:v42:tc_i_:v9223372036854775807:td_i_:v-5:te_i_:v-9223372036854775808:tepoch_global_:v1"
       }
     ]
   },
@@ -115,7 +115,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_i:v123"
+        "expect": "fk2:k_:ta_i_:v123:tepoch_global_:v1"
       }
     ]
   },
@@ -238,7 +238,7 @@
       {
         "op": "key.raw",
         "key": "k",
-        "expect": "fk2:k_:ta_i:v7"
+        "expect": "fk2:k_:ta_i_:v7:tepoch_global_:v1"
       }
     ]
   }
